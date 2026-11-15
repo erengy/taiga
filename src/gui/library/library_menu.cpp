@@ -50,7 +50,7 @@ void LibraryMenu::popup() {
   addAction(theme()->getIcon("delete"), tr("Delete"), tr("Del"), this, &LibraryMenu::remove);
   addAction(theme()->getIcon("edit"), tr("Rename"), tr("F2"), this, &LibraryMenu::rename);
 
-  if (const auto item = anime::db()->item(animeId_)) {
+  if (anime::db()->item(animeId_)) {
     addSeparator();
     addAction(theme()->getIcon("info"), tr("Details"), this, &LibraryMenu::viewDetails);
   }
