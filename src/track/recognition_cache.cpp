@@ -46,7 +46,7 @@ const std::optional<Cache::Data> Cache::find(const std::string& title) const {
 }
 
 void Cache::clear() {
-  return titles_.clear();
+  titles_.clear();
 }
 
 void Cache::init() {
