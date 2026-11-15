@@ -310,8 +310,8 @@ void MainWindow::initStatusbar() {
               statusBarController_->showMessage({
                   .source = StatusBarController::Source::Sync,
                   .text = tr("Synchronizing with %1... (%2)")
-                              .arg(sync::serviceName(sync::currentServiceId()))
-                              .arg(gui::formatTransferProgress(current, total)),
+                              .arg(sync::serviceName(sync::currentServiceId()),
+                                   gui::formatTransferProgress(current, total)),
               });
             });
   }

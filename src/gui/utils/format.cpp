@@ -87,8 +87,7 @@ QString formatFuzzyDate(const base::FuzzyDate& fuzzyDate, const QString& placeho
 QString formatFuzzyDateRange(const base::FuzzyDate& from, const base::FuzzyDate& to,
                              const QString& placeholder) {
   if (from == to) return formatFuzzyDate(from, placeholder);
-  return u"%1 to %2"_s.arg(formatFuzzyDate(from, placeholder))
-      .arg(formatFuzzyDate(to, placeholder));
+  return u"%1 to %2"_s.arg(formatFuzzyDate(from, placeholder), formatFuzzyDate(to, placeholder));
 }
 
 QString formatAsRelativeTime(const qint64 time, const QString& placeholder) {

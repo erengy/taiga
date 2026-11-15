@@ -60,8 +60,8 @@ QString formatUpdateState(const track::UpdateState& state) {
 
   switch (state.phase) {
     case Phase::Countdown:
-      return u"List update in %1%2"_s.arg(formatDuration(Duration{state.remaining}))
-          .arg(state.paused ? u" (paused)"_s : QString{});
+      return u"List update in %1%2"_s.arg(formatDuration(Duration{state.remaining}),
+                                          state.paused ? u" (paused)"_s : QString{});
 
     case Phase::WaitingForClose:
       return u"List will be updated when the media is closed"_s;
@@ -330,7 +330,7 @@ void NowPlayingWidget::refresh() {
 
   render(Content{
       .title = QString::fromStdString(title),
-      .progress = u"%1/%2"_s.arg(episodeNumber).arg(episodeCount),
+      .progress = u"%1/%2"_s.arg(episodeNumber, episodeCount),
       .episodeTitle = QString::fromStdString(episode_->element(anitomy::ElementKind::EpisodeTitle)),
       .details = lines.join("<br>"),
       .isPlaying = track::media::detection()->getCurrentEpisode().has_value(),
@@ -363,8 +363,8 @@ void NowPlayingWidget::render(const std::optional<Content>& content) {
   titleLabel_->setText(content->title);
   titleLabel_->setCursor(content->isRecognized ? Qt::PointingHandCursor : Qt::ArrowCursor);
 
-  auto details = u"%1 · Episode %2"_s.arg(content->isPlaying ? u"Watching"_s : u"Watched"_s)
-                     .arg(content->progress);
+  auto details = u"%1 · Episode %2"_s.arg(content->isPlaying ? u"Watching"_s : u"Watched"_s,
+                                          content->progress);
   if (!content->episodeTitle.isEmpty()) details += u" · "_s + content->episodeTitle;
   detailsLabel_->setText(details);
 

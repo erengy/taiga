@@ -148,7 +148,7 @@ QString ImageProvider::fileName(const int id) const {
     }
   }
 
-  return u"%1/cache/%2/media/%3.%4"_s.arg(path).arg(service).arg(id).arg(extension);
+  return u"%1/cache/%2/media/%3.%4"_s.arg(path, service, QString::number(id), extension);
 }
 
 bool ImageProvider::isStale(const int id) const {

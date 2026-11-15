@@ -173,8 +173,8 @@ void ListItemDelegateCards::paint(QPainter* painter, const QStyleOptionViewItem&
   // Details
   {
     const QStringList lines{
-        u"%1 (%2)"_s.arg(formatFuzzyDateRange(item->dateStarted, item->dateFinished))
-            .arg(formatStatus(item->status)),
+        u"%1 (%2)"_s.arg(formatFuzzyDateRange(item->dateStarted, item->dateFinished),
+                         formatStatus(item->status)),
         joinStrings(item->genres),
         joinStrings(!item->studios.empty() ? item->studios : item->producers),
     };

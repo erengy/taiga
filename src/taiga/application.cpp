@@ -166,7 +166,7 @@ void Application::initLogger() const {
   QDir().mkpath(directory);
 
   const auto date = QDate::currentDate().toString(Qt::DateFormat::ISODate);
-  const auto path = u"%1/%2_%3.log"_s.arg(directory).arg(TAIGA_APP_NAME).arg(date);
+  const auto path = u"%1/%2_%3.log"_s.arg(directory, TAIGA_APP_NAME, date);
 
   base::initLogging(path, options_.debug ? QtDebugMsg : QtWarningMsg);
 }

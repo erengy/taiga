@@ -98,7 +98,7 @@ QString getAboutDialogText() {
   QStringList sections;
 
   const auto addSection = [&sections](const QString& title, const QString& text) {
-    sections.append(u"<b>%1:</b><br>%2"_s.arg(title).arg(text));
+    sections.append(u"<b>%1:</b><br>%2"_s.arg(title, text));
   };
 
   sections.append(u"<big><b>Taiga</b> %1</big>"_s.arg(version));
