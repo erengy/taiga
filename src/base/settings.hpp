@@ -25,7 +25,11 @@
 namespace base {
 
 class Settings {
+  Q_DISABLE_COPY_MOVE(Settings)
+
 protected:
+  Settings() = default;
+
   virtual QString fileName() const = 0;
 
   // Called after `setValue` changes the stored value of `key`.

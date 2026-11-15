@@ -23,6 +23,8 @@
 namespace gui {
 
 class PainterStateSaver {
+  Q_DISABLE_COPY_MOVE(PainterStateSaver)
+
 public:
   PainterStateSaver(QPainter* painter) : painter_(painter) {
     painter_->save();

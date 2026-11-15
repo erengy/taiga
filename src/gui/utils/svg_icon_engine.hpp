@@ -24,6 +24,8 @@
 namespace gui {
 
 class SvgIconEngine : public QIconEngine {
+  Q_DISABLE_COPY_MOVE(SvgIconEngine)
+
 public:
   SvgIconEngine(QString iconName);
 
