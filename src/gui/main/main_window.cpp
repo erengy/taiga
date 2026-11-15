@@ -18,9 +18,17 @@
 
 #include "main_window.hpp"
 
+#include <QAction>
+#include <QApplication>
+#include <QCloseEvent>
 #include <QDesktopServices>
 #include <QFileDialog>
-#include <QtWidgets>
+#include <QHBoxLayout>
+#include <QLineEdit>
+#include <QMenu>
+#include <QMessageBox>
+#include <QToolButton>
+#include <QVBoxLayout>
 #include <algorithm>
 #include <optional>
 
