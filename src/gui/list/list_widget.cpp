@@ -203,7 +203,7 @@ void ListWidget::initMoreMenu() {
 
     if (directory.isEmpty()) return;
 
-    const auto timestamp = QDateTime::currentDateTime().toSecsSinceEpoch();
+    const auto timestamp = QDateTime::currentSecsSinceEpoch();
     const auto path = u"%1/animelist_%2.%3"_s.arg(directory).arg(timestamp).arg(extension);
     const auto success = exportFunction(path.toStdString());
 
