@@ -44,8 +44,8 @@ public:
   void cancel();
 
 signals:
-  void stateChanged(const track::UpdateState& state) const;
-  void confirmationRequested(const track::UpdateState& state) const;
+  void stateChanged(const track::UpdateState& state);
+  void confirmationRequested(const track::UpdateState& state);
 
 private:
   void loadSettings();

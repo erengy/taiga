@@ -62,8 +62,9 @@ void Settings::onValueChanged(QAnyStringView key) const {
   changedKeys_.insert(key.toString());
   if (scheduled) return;
 
+  auto* self = const_cast<Settings*>(this);
   QMetaObject::invokeMethod(
-      const_cast<Settings*>(this), [this] { emit changed(std::exchange(changedKeys_, {})); },
+      self, [self] { emit self->changed(std::exchange(self->changedKeys_, {})); },
       Qt::QueuedConnection);
 }
 

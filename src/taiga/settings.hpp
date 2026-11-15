@@ -136,7 +136,7 @@ public:
 signals:
   // Emitted once per event loop iteration with the keys that were changed, as settings are often
   // changed together.
-  void changed(const QSet<QString>& keys) const;
+  void changed(const QSet<QString>& keys);
 
 private:
   QString fileName() const override;
