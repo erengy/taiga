@@ -21,17 +21,17 @@
     {
       "name": "clang",
       "hidden": true,
-      "cacheVariables": { "CMAKE_CXX_COMPILER": "clang++" }
+      "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" }
     },
     {
       "name": "gcc",
       "hidden": true,
-      "cacheVariables": { "CMAKE_CXX_COMPILER": "g++" }
+      "cacheVariables": { "CMAKE_C_COMPILER": "gcc", "CMAKE_CXX_COMPILER": "g++" }
     },
     {
       "name": "msvc",
       "hidden": true,
-      "cacheVariables": { "CMAKE_CXX_COMPILER": "cl" }
+      "cacheVariables": { "CMAKE_C_COMPILER": "cl", "CMAKE_CXX_COMPILER": "cl" }
     },
     {
       "name": "clang-x64",
