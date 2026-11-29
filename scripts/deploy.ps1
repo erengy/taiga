@@ -1,24 +1,28 @@
 # Copies the Qt libraries and plugins next to a Windows build, so it runs
 # outside a Qt environment:
 #
-#   .\scripts\deploy.ps1                  # bin\msvc-x64\RelWithDebInfo
-#   .\scripts\deploy.ps1 -Config Debug    # bin\msvc-x64\Debug
-#   .\scripts\deploy.ps1 -DryRun          # only show what would be copied
+#   .\scripts\deploy.ps1                         # bin\msvc-x64\RelWithDebInfo
+#   .\scripts\deploy.ps1 -Config Debug           # bin\msvc-x64\Debug
+#   .\scripts\deploy.ps1 -Preset msvc-arm64      # bin\msvc-arm64\RelWithDebInfo
+#   .\scripts\deploy.ps1 -DryRun                 # only show what would be copied
 #
-# Needs QTDIR pointing at the Qt install the build used (see BUILDING.md).
+# Needs QTDIR pointing at the x64 Qt install the build used, and for ARM64 also
+# QTDIR_ARM64 at the ARM64 one.
 
 param(
-  [ValidateSet('msvc-x64')]
+  [ValidateSet('msvc-x64', 'msvc-arm64')]
   [string]$Preset = 'msvc-x64',
-  [ValidateSet('Debug', 'Release', 'RelWithDebInfo', 'MinSizeRel')]
+  [ValidateSet('Debug', 'RelWithDebInfo')]
   [string]$Config = 'RelWithDebInfo',
   [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
 
+# windeployqt always comes from the x64 install, as the ARM64 install's tools
+# don't run on x64 hosts.
 if (-not $env:QTDIR) {
-  throw 'QTDIR is not set. Point it at the Qt install the build used.'
+  throw 'QTDIR is not set. Point it at the x64 Qt install the build used.'
 }
 $windeployqt = Join-Path $env:QTDIR 'bin\windeployqt.exe'
 if (-not (Test-Path $windeployqt)) {
@@ -42,6 +46,15 @@ $options = @(
   '--no-system-dxc-compiler'
   '--no-opengl-sw'
 )
+
+# Point windeployqt at the ARM64 install, whose host-qtpaths.bat reports its
+# libraries and plugins
+if ($Preset -eq 'msvc-arm64') {
+  if (-not $env:QTDIR_ARM64) {
+    throw 'QTDIR_ARM64 is not set. Point it at the ARM64 Qt install the build used.'
+  }
+  $options += '--qtpaths', (Join-Path $env:QTDIR_ARM64 'bin\host-qtpaths.bat')
+}
 
 if ($Config -eq 'Debug') {
   $options += '--debug'

@@ -64,15 +64,15 @@ The executable goes to `bin/<preset>/<Config>/` (e.g. `bin/clang-x64/RelWithDebI
 
 ### MSVC
 
-A plain shell doesn't have the MSVC environment (`cl`, `INCLUDE`, `LIB`, ...). In PowerShell, dot-source `scripts/vcvars64.ps1` to load it, then configure and build as usual (if script execution is disabled, run `Set-ExecutionPolicy -Scope Process Bypass` first):
+A plain shell doesn't have the MSVC environment (`cl`, `INCLUDE`, `LIB`, ...). In PowerShell, dot-source `scripts/vcvars.ps1` to load it, then configure and build as usual (if script execution is disabled, run `Set-ExecutionPolicy -Scope Process Bypass` first):
 
 ```powershell
-. .\scripts\vcvars64.ps1
+. .\scripts\vcvars.ps1
 cmake --preset msvc-x64
 cmake --build --preset msvc-x64-release
 ```
 
-The environment lasts for the shell session. If each command runs in a new shell, as agents' tool calls do, chain it with every `cmake` call: `. .\scripts\vcvars64.ps1; cmake --build --preset msvc-x64-release`.
+The environment lasts for the shell session. If each command runs in a new shell, as agents' tool calls do, chain it with every `cmake` call: `. .\scripts\vcvars.ps1; cmake --build --preset msvc-x64-release`.
 
 ## Before finishing a change
 

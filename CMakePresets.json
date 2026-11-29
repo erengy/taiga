@@ -28,6 +28,13 @@
       "architecture": { "value": "x64", "strategy": "external" }
     },
     {
+      "name": "arm64",
+      "hidden": true,
+      "architecture": { "value": "arm64", "strategy": "external" },
+      "toolchainFile": "$env{QTDIR_ARM64}/lib/cmake/Qt6/qt.toolchain.cmake",
+      "cacheVariables": { "QT_HOST_PATH": "$env{QTDIR}" }
+    },
+    {
       "name": "clang",
       "hidden": true,
       "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" }
@@ -54,6 +61,10 @@
     {
       "name": "msvc-x64",
       "inherits": ["base", "msvc", "x64"]
+    },
+    {
+      "name": "msvc-arm64",
+      "inherits": ["base", "msvc", "arm64"]
     }
   ],
   "buildPresets": [
@@ -92,6 +103,18 @@
       "name": "msvc-x64-release",
       "inherits": "windows",
       "configurePreset": "msvc-x64",
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "msvc-arm64-debug",
+      "inherits": "windows",
+      "configurePreset": "msvc-arm64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "msvc-arm64-release",
+      "inherits": "windows",
+      "configurePreset": "msvc-arm64",
       "configuration": "RelWithDebInfo"
     }
   ]
