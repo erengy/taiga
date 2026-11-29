@@ -1,13 +1,15 @@
 # Copies the Qt libraries and plugins next to a Windows build, so it runs
 # outside a Qt environment:
 #
-#   .\scripts\deploy.ps1                  # bin\RelWithDebInfo
-#   .\scripts\deploy.ps1 -Config Debug    # bin\Debug
+#   .\scripts\deploy.ps1                  # bin\msvc-x64\RelWithDebInfo
+#   .\scripts\deploy.ps1 -Config Debug    # bin\msvc-x64\Debug
 #   .\scripts\deploy.ps1 -DryRun          # only show what would be copied
 #
 # Needs QTDIR pointing at the Qt install the build used (see BUILDING.md).
 
 param(
+  [ValidateSet('msvc-x64')]
+  [string]$Preset = 'msvc-x64',
   [ValidateSet('Debug', 'Release', 'RelWithDebInfo', 'MinSizeRel')]
   [string]$Config = 'RelWithDebInfo',
   [switch]$DryRun
@@ -23,10 +25,10 @@ if (-not (Test-Path $windeployqt)) {
   throw "windeployqt not found at $windeployqt."
 }
 
-$dir = Join-Path (Split-Path $PSScriptRoot -Parent) "bin\$Config"
+$dir = Join-Path (Split-Path $PSScriptRoot -Parent) "bin\$Preset\$Config"
 $exe = Join-Path $dir 'Taiga.exe'
 if (-not (Test-Path $exe)) {
-  throw "$exe not found. Build the $Config configuration first."
+  throw "$exe not found. Build the $Config configuration of the $Preset preset first."
 }
 
 $options = @(

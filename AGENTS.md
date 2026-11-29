@@ -60,7 +60,7 @@ cmake --preset clang-x64
 cmake --build --preset clang-x64-release
 ```
 
-The executable goes to `bin/<Config>/` (e.g. `bin/RelWithDebInfo/`).
+The executable goes to `bin/<preset>/<Config>/` (e.g. `bin/clang-x64/RelWithDebInfo/`).
 
 ### MSVC
 

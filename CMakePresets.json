@@ -11,7 +11,10 @@
       "hidden": true,
       "generator": "Ninja Multi-Config",
       "binaryDir": "${sourceDir}/build/${presetName}",
-      "cacheVariables": { "CMAKE_CONFIGURATION_TYPES": "Debug;RelWithDebInfo" },
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug;RelWithDebInfo",
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/bin/${presetName}"
+      },
       "toolset": { "value": "host=x64", "strategy": "external" }
     },
     {
