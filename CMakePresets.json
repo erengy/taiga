@@ -31,7 +31,8 @@
     {
       "name": "msvc",
       "hidden": true,
-      "cacheVariables": { "CMAKE_C_COMPILER": "cl", "CMAKE_CXX_COMPILER": "cl" }
+      "cacheVariables": { "CMAKE_C_COMPILER": "cl", "CMAKE_CXX_COMPILER": "cl" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {
       "name": "clang-x64",
@@ -68,13 +69,19 @@
       "configuration": "RelWithDebInfo"
     },
     {
-      "name": "msvc-x64-debug",
+      "name": "msvc-x64",
+      "hidden": true,
       "configurePreset": "msvc-x64",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "msvc-x64-debug",
+      "inherits": "msvc-x64",
       "configuration": "Debug"
     },
     {
       "name": "msvc-x64-release",
-      "configurePreset": "msvc-x64",
+      "inherits": "msvc-x64",
       "configuration": "RelWithDebInfo"
     }
   ]
