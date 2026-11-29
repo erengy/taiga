@@ -16,6 +16,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)
 option(TAIGA_PORTABLE "Portable mode" ON)
 
 include(CompileCommands)
+include(StandardLibrary)
 include(TaigaConfig)
 
 add_subdirectory(deps)
