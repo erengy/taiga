@@ -6,7 +6,6 @@ Conventions for first-party code under `src/` (everything except `src/v1/`). For
 
 These aren't checked by any tool:
 
-- Every source file starts with the GPLv3 boilerplate header comment (copy it from an existing file), with the date range ending in the current year.
 - Header guard: `#pragma once`.
 - File naming: snake_case `.hpp`/`.cpp` pairs.
 - Namespaces match the directory (`base`, `taiga`, `share`, `sync`, `gui`, `compat`, `track`). Exception: `src/media/` uses `anime` (and `anime::list` for list entries), not `media`.
@@ -29,7 +28,7 @@ sh scripts/check.sh                  # files changed in git (staged, unstaged, u
 sh scripts/check.sh src/foo/bar.cpp  # specific files
 ```
 
-It formats every file in place, then runs clang-tidy and clazy on each changed `.cpp` file and on the `.cpp` files that include a changed header, and exits with 1 if either reports anything. It uses `build/compile_commands.json`, which every build copies there from its preset's build directory, so build the project first. `src/` is warning-free, and new or changed code should stay that way. The VS Code C/C++ extension also shows clang-tidy findings as you edit.
+It updates the copyright range in each changed file's GPLv3 header to end in the current year (and fails if a file has no header; copy it from an existing file), formats every file in place, then runs clang-tidy and clazy on each changed `.cpp` file and on the `.cpp` files that include a changed header, and exits with 1 if a header is missing or clang-tidy or clazy report anything. It uses `build/compile_commands.json`, which every build copies there from its preset's build directory, so build the project first. `src/` is warning-free, and new or changed code should stay that way. The VS Code C/C++ extension also shows clang-tidy findings as you edit.
 
 ## clang-tidy
 

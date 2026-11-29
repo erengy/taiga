@@ -4,14 +4,16 @@
 #   sh scripts/check.sh                  # files changed in git (staged, unstaged, untracked)
 #   sh scripts/check.sh src/foo/bar.cpp  # specific files
 #
-# 1. clang-format -i on every file.
-# 2. clang-tidy on every .cpp file, plus the .cpp files that include a changed
+# 1. License header: updates the copyright range of changed files to end in the
+#    current year, and fails if a file has no header.
+# 2. clang-format -i on every file.
+# 3. clang-tidy on every .cpp file, plus the .cpp files that include a changed
 #    header.
-# 3. clazy on the same .cpp files (via clazy.sh, skipped if not installed).
+# 4. clazy on the same .cpp files (via clazy.sh, skipped if not installed).
 #
 # Uses build/compile_commands.json, which every build copies there from its
-# preset's build directory, so build the project first. Exits with 1 if
-# clang-tidy or clazy report anything.
+# preset's build directory, so build the project first. Exits with 1 if a
+# header is missing or clang-tidy or clazy report anything.
 
 set -u
 
@@ -32,8 +34,9 @@ done
 
 cd "$root" || exit 2
 
+changed=$(git diff --name-only --diff-filter=d HEAD; git ls-files --others --exclude-standard)
 if [ $# -eq 0 ]; then
-  files=$(git diff --name-only --diff-filter=d HEAD; git ls-files --others --exclude-standard)
+  files=$changed
 fi
 files=$(printf '%s\n' "$files" | grep -E '^src/.*\.(cpp|hpp|h)$' | grep -v '^src/v1/' | sort -u)
 
@@ -75,7 +78,24 @@ sources=$(printf '%s\n' "$sources" | grep -v '^$' | sort -u)
 export MSYS_NO_PATHCONV=1
 failed=0
 
-echo "== clang-format ($(printf '%s\n' "$files" | wc -l | tr -d ' ') files)"
+count=$(printf '%s\n' "$files" | wc -l | tr -d ' ')
+
+# The header's copyright line is within its first few lines. Only files with
+# changes get the current year; files that are just being checked stay as is.
+year=$(date +%Y)
+echo "== license headers ($count files)"
+for file in $files; do
+  if ! head -n 5 "$file" | grep -q 'Copyright (C) 2010-[0-9]\{4\}'; then
+    echo "$file: missing GPLv3 header (copy it from an existing file)"
+    failed=1
+  elif printf '%s\n' "$changed" | grep -qxF "$file" &&
+       ! head -n 5 "$file" | grep -q "Copyright (C) 2010-$year"; then
+    sed -i.bak "1,5s/\(Copyright (C) 2010-\)[0-9]\{4\}/\1$year/" "$file" && rm -f "$file.bak"
+    echo "$file: updated copyright year to $year"
+  fi
+done
+
+echo "== clang-format ($count files)"
 clang-format -i $files || failed=1
 
 if [ -n "$sources" ]; then
