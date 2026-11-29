@@ -1,0 +1,240 @@
+name: Build
+
+on:
+  push:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Qt version installed in CI. This is deliberately not enforced by CMake:
+  # cmake/QtSetup.cmake only requires the Qt 6.10 floor, so contributors can
+  # build with any compatible patch release.
+  QT_VERSION: '6.10.3'
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: windows-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            msvc-arch: x64
+            qt-arch: win64_msvc2022_64
+            pe-machine: x64
+            cmake-extra: ''
+          - arch: arm64
+            msvc-arch: x64_arm64
+            qt-arch: win64_msvc2022_arm64_cross_compiled
+            pe-machine: ARM64
+            # Tell the cross-compiled Qt where the x64 host tools are, otherwise
+            # CMake tries to run the ARM64-built moc.exe from the target prefix
+            cmake-extra: >-
+              -DQT_HOST_PATH="$env:QT_HOST_PATH"
+              -DQT_HOST_PATH_CMAKE_DIR="$env:QT_HOST_PATH/lib/cmake"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Set up MSVC Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.msvc-arch }}
+
+      # Pin the interpreter instead of depending on whatever Python the runner
+      # image happens to ship: aqt's dependencies have prebuilt wheels for
+      # 3.12, but not for 3.15+, and building them from source fails inside the
+      # ARM64 cross-compiler environment.
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Qt
+        id: install-qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: ${{ matrix.qt-arch }}
+          modules: 'qtimageformats'
+          cache: true
+          # Unreleased fix for installing Qt 6.10 ARM64 cross-compiled packages:
+          # https://github.com/miurahr/aqtinstall/issues/998
+          # Pinned to a commit (2026-11-25); switch to a release once aqtinstall
+          # ships the fix.
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+          setup-python: false
+
+      - name: Point the project to the Qt installation
+        shell: pwsh
+        run: '"QTDIR=$env:QT_ROOT_DIR" >> $env:GITHUB_ENV'
+
+      - name: Determine version
+        id: meta
+        shell: pwsh
+        run: |
+          # src/taiga/config.h is the source of truth for the application
+          # version (setup/Taiga.nsi reads it too); project(VERSION) cannot
+          # carry the pre-release suffix.
+          $config = Get-Content src/taiga/config.h -Raw
+
+          function Get-VersionPart([string] $Name) {
+            $match = [regex]::Match($config, "(?m)^#define\s+$Name\s+(\S+)")
+            if (-not $match.Success) {
+              throw "$Name not found in src/taiga/config.h"
+            }
+            return $match.Groups[1].Value.Trim('"')
+          }
+
+          $version = '{0}.{1}.{2}' -f (Get-VersionPart 'TAIGA_VERSION_MAJOR'),
+                                      (Get-VersionPart 'TAIGA_VERSION_MINOR'),
+                                      (Get-VersionPart 'TAIGA_VERSION_PATCH')
+          $pre = Get-VersionPart 'TAIGA_VERSION_PRE'
+          if ($pre) {
+            $version = "$version-$pre"
+          }
+
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $name = "taiga-$version-${{ matrix.arch }}-$sha"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "name=$name" >> $env:GITHUB_OUTPUT
+          Write-Output "Version: $version"
+          Write-Output "Artifact name: $name"
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Configure
+        run: cmake -B build/msvc-${{ matrix.arch }} -G "Ninja Multi-Config" -DCMAKE_CXX_COMPILER_LAUNCHER=sccache ${{ matrix.cmake-extra }}
+
+      - name: Build
+        # Release rather than RelWithDebInfo: sccache cannot cache MSVC /Zi
+        # compilations (RelWithDebInfo implies /Zi), and the debug information
+        # would either ship to users or sit in an unused PDB.
+        run: cmake --build build/msvc-${{ matrix.arch }} --config Release --target taiga
+
+      - name: Deploy Qt dependencies
+        shell: pwsh
+        run: |
+          $stage = "stage/${{ steps.meta.outputs.name }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item bin/Release/Taiga.exe $stage
+
+          # For cross-compiled Qt (arm64), the windeployqt.exe in the target
+          # package is an ARM64 binary that cannot run on the x64 host. Use the
+          # host tool instead, with the target package's host-qtpaths wrapper so
+          # the ARM64 Qt libraries get deployed.
+          $windeployqt = if ($env:QT_HOST_PATH) { "$env:QT_HOST_PATH/bin/windeployqt.exe" } else { "$env:QTDIR/bin/windeployqt.exe" }
+          $qtpathsArgs = if ($env:QT_HOST_PATH) { '--qtpaths', "$env:QTDIR/bin/host-qtpaths6.bat" } else { @() }
+
+          # --compiler-runtime: windeployqt does not deploy the MSVC runtime by
+          # default, so the app would fail to start on a machine without the
+          # VC++ redistributable installed.
+          # --no-opengl-sw, --no-system-d3d-compiler: Taiga is a plain Widgets
+          # app (no QOpenGLWidget, no Qt Quick), so the ~24 MB software
+          # rasterizer and D3D shader compiler are dead weight.
+          # --no-translations: only taiga_en.ts exists; revisit when the app
+          # ships other languages.
+          & $windeployqt --release --compiler-runtime --no-opengl-sw --no-system-d3d-compiler --no-translations @qtpathsArgs --dir $stage "$stage/Taiga.exe"
+
+      - name: Verify deployment
+        shell: pwsh
+        run: |
+          $stage = "stage/${{ steps.meta.outputs.name }}"
+          $expected = '${{ matrix.pe-machine }}'
+          $errors = [System.Collections.Generic.List[string]]::new()
+
+          function Get-PeMachine([string] $Path) {
+            $headers = dumpbin /headers $Path 2>&1 | Out-String
+            $match = [regex]::Match($headers, 'machine \(([^)]+)\)')
+            if (-not $match.Success) { return $null }
+            return $match.Groups[1].Value
+          }
+
+          foreach ($file in 'Taiga.exe', 'vcruntime140.dll', 'msvcp140.dll') {
+            $path = Join-Path $stage $file
+            if (-not (Test-Path $path)) {
+              $errors.Add("$file is missing (was the MSVC runtime deployed?)")
+              continue
+            }
+            $machine = Get-PeMachine $path
+            if (-not $machine) {
+              $errors.Add("Could not read the machine type of $file")
+            } elseif ($machine -ne $expected) {
+              $errors.Add("$file is $machine, expected $expected")
+            }
+          }
+
+          foreach ($file in 'platforms/qwindows.dll', 'sqldrivers/qsqlite.dll', 'imageformats/qsvg.dll') {
+            if (-not (Test-Path (Join-Path $stage $file))) {
+              $errors.Add("$file is missing")
+            }
+          }
+
+          $exeVersion = (Get-Item (Join-Path $stage 'Taiga.exe')).VersionInfo.ProductVersion
+          Write-Output "Taiga.exe reports version $exeVersion"
+
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
+          Write-Output "Deployment verified for $expected"
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $stage = "stage/${{ steps.meta.outputs.name }}"
+          $name = "${{ steps.meta.outputs.name }}"
+          $version = "${{ steps.meta.outputs.version }}"
+
+          Copy-Item LICENSE (Join-Path $stage 'LICENSE')
+          $readme = @(
+            "Taiga $version (${{ matrix.arch }})",
+            "Built from ${{ github.sha }} with Qt $env:QT_VERSION.",
+            "",
+            "This is a CI build, not a release.",
+            "",
+            "Taiga is licensed under the GNU GPL v3 or later; see LICENSE.",
+            "The corresponding source is available at",
+            "https://github.com/erengy/taiga/commit/${{ github.sha }}",
+            "",
+            "This is a portable build: settings and the database live in a",
+            "data folder next to Taiga.exe, so extract the archive to a",
+            "writable location (not Program Files) and keep that folder."
+          )
+          Set-Content (Join-Path $stage 'README.txt') -Value $readme -Encoding utf8
+
+          Compress-Archive -Path $stage -DestinationPath "$name.zip"
+
+          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Set-Content "$name.zip.sha256" -Encoding ascii
+          "### $name" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "SHA256: ``$hash``" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          # Uploading the zip as-is (the file name is used as the artifact
+          # name); without this the artifact would be a zip inside a zip
+          path: ${{ steps.meta.outputs.name }}.zip
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload checksum
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.meta.outputs.name }}.zip.sha256
+          archive: false
+          if-no-files-found: error
+
+      - name: Show sccache stats
+        if: always()
+        run: sccache --show-stats
