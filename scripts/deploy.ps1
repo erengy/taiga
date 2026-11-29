@@ -7,7 +7,7 @@
 #   .\scripts\deploy.ps1 -DryRun                 # only show what would be copied
 #
 # Needs QTDIR pointing at the x64 Qt install the build used, and for ARM64 also
-# QTDIR_ARM64 at the ARM64 one.
+# QTDIR_ARM64 at the ARM64 one (see BUILDING.md).
 
 param(
   [ValidateSet('msvc-x64', 'msvc-arm64')]

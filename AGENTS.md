@@ -52,27 +52,7 @@ setup/           NSIS installer
 
 ## Building
 
-Requires CMake, Ninja, a C++23 compiler and a Qt install, with the `QTDIR` env var (or `CMAKE_PREFIX_PATH`) pointing at it. Use the preset for your compiler (`msvc-x64`, `clang-x64` or `gcc-x64`); build presets add `-debug` or `-release`:
-
-```sh
-git submodule update --init  # after cloning, and when a pull updates deps/
-cmake --preset clang-x64
-cmake --build --preset clang-x64-release
-```
-
-The executable goes to `bin/<preset>/<Config>/` (e.g. `bin/clang-x64/RelWithDebInfo/`).
-
-### MSVC
-
-A plain shell doesn't have the MSVC environment (`cl`, `INCLUDE`, `LIB`, ...). In PowerShell, dot-source `scripts/vcvars.ps1` to load it, then configure and build as usual (if script execution is disabled, run `Set-ExecutionPolicy -Scope Process Bypass` first):
-
-```powershell
-. .\scripts\vcvars.ps1
-cmake --preset msvc-x64
-cmake --build --preset msvc-x64-release
-```
-
-The environment lasts for the shell session. If each command runs in a new shell, as agents' tool calls do, chain it with every `cmake` call: `. .\scripts\vcvars.ps1; cmake --build --preset msvc-x64-release`.
+See [BUILDING.md](BUILDING.md). With MSVC, each tool call starts a new shell, so chain the environment script with every `cmake` call: `. .\scripts\vcvars.ps1; cmake --build --preset msvc-x64-release`.
 
 ## Before finishing a change
 
