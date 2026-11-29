@@ -45,6 +45,9 @@ $options = @(
   '--no-system-d3d-compiler'
   '--no-system-dxc-compiler'
   '--no-opengl-sw'
+  # windeployqt copies the VC++ redistributable installer only when the MSVC
+  # environment is loaded. Machines with Visual Studio already have the runtime.
+  '--no-compiler-runtime'
 )
 
 # Point windeployqt at the ARM64 install, whose host-qtpaths.bat reports its
