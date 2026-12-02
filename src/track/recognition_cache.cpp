@@ -22,9 +22,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QSignalBlocker>
-#ifdef Q_OS_WIN
-#include <filesystem>
-#endif
 #include <format>
 
 #include "media/anime_db.hpp"
@@ -43,19 +40,6 @@ QString normalizedFolderPath(QString path) {
     return {};
   }
   return QDir::cleanPath(path);
-}
-
-bool sameFolderPath(const QString& path, const QString& configured) {
-  if (path == configured) return true;
-#ifdef Q_OS_WIN
-  if (path.compare(configured, Qt::CaseInsensitive) == 0) {
-    // Windows directories can opt into case sensitivity.
-    std::error_code error;
-    return std::filesystem::equivalent(QFileInfo{path}.filesystemFilePath(),
-                                       QFileInfo{configured}.filesystemFilePath(), error);
-  }
-#endif
-  return false;
 }
 
 }  // namespace
@@ -87,7 +71,7 @@ std::optional<int> Cache::findFolder(const std::string& path) const {
   if (directory.isEmpty()) return std::nullopt;
   std::optional<int> match;
   for (const auto& [id, folder] : folderById_.asKeyValueRange()) {
-    if (!sameFolderPath(directory, folder)) continue;
+    if (directory != folder) continue;
     if (match) return std::nullopt;
     match = id;
   }
