@@ -45,6 +45,23 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
 		resources/taiga.manifest
 		resources/taiga.rc
 	)
+
+	if (MSVC)
+		string(TOLOWER "${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}" TAIGA_MSVCRT_ARCH)
+		if (NOT TAIGA_MSVCRT_ARCH MATCHES "^(x64|arm64)$")
+			message(FATAL_ERROR "Unsupported MSVC runtime architecture: ${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}")
+		endif()
+
+		file(GLOB TAIGA_MSVCRT_DLLS "$ENV{VCToolsRedistDir}/${TAIGA_MSVCRT_ARCH}/Microsoft.VC*.CRT/*.dll")
+		if (NOT TAIGA_MSVCRT_DLLS)
+			message(FATAL_ERROR "Unable to locate the MSVC runtime DLLs for the portable Windows build")
+		endif()
+
+		add_custom_command(TARGET taiga POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -E copy_if_different ${TAIGA_MSVCRT_DLLS} "$<TARGET_FILE_DIR:taiga>"
+			VERBATIM
+		)
+	endif()
 endif()
 
 qt_add_translations(taiga
