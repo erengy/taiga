@@ -32,6 +32,8 @@
 #include <QUrl>
 #include <QtConcurrentRun>
 
+#include <utility>
+
 #include "base/string.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_utils.hpp"
@@ -44,6 +46,12 @@ namespace gui {
 namespace {
 
 constexpr int kPixmapCacheLimitKb = 200 * 1024;  // 200MB
+
+struct PosterLoadResult {
+  QImage image;
+  QImageReader::ImageReaderError error;
+  bool webpDecoderUnavailable;
+};
 
 QString cacheKey(const int id) {
   return u"poster/%1"_s.arg(id);
@@ -106,21 +114,27 @@ QPixmap ImageProvider::loadPoster(const int id) {
 
   const auto future = QtConcurrent::run([fileName = fileName(id)] {
     QImageReader reader(fileName);
-    return reader.read();
+    auto image = reader.read();
+    const bool isWebp = QFileInfo(fileName).suffix().compare(u"webp"_s, Qt::CaseInsensitive) == 0;
+    const bool webpDecoderUnavailable =
+        isWebp && !QImageReader::supportedImageFormats().contains("webp");
+    return PosterLoadResult{std::move(image), reader.error(), webpDecoderUnavailable};
   });
 
-  const auto watcher = new QFutureWatcher<QImage>(this);
+  const auto watcher = new QFutureWatcher<PosterLoadResult>(this);
   connect(watcher, &QFutureWatcherBase::finished, this, [this, id, watcher]() {
     watcher->deleteLater();
     loading_.remove(id);
 
-    const QImage image = watcher->result();
+    const auto result = watcher->result();
 
-    if (image.isNull()) {
+    if (result.image.isNull()) {
       retryAfter(id);
-      fetchPoster(id);
+      if (result.error != QImageReader::UnsupportedFormatError || !result.webpDecoderUnavailable) {
+        fetchPoster(id);
+      }
     } else {
-      QPixmapCache::insert(cacheKey(id), QPixmap::fromImage(image));
+      QPixmapCache::insert(cacheKey(id), QPixmap::fromImage(result.image));
       if (isStale(id)) fetchPoster(id, true);
     }
 
