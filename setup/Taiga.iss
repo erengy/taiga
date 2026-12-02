@@ -8,8 +8,9 @@
 ;                         (default: x64)
 ;   /DArchAllowed=<value> ArchitecturesAllowed value; pass "arm64" when
 ;                         building the ARM64 installer (default: x64compatible)
-;   /DStageDir=<path>     Directory containing Taiga.exe and the Qt runtime,
-;                         relative to this script (default: ..\bin\Release)
+;   /DStageDir=<path>     Directory containing Taiga.exe, Qt plugins and the
+;                         MSVC runtime, relative to this script
+;                         (default: ..\bin\WebpInstallerStage)
 
 #define AppName "Taiga"
 #define AppExeName "Taiga.exe"
@@ -27,7 +28,7 @@
 #endif
 
 #ifndef StageDir
-  #define StageDir "..\bin\Release"
+  #define StageDir "..\bin\WebpInstallerStage"
 #endif
 
 ; The executable carries the version from src/taiga/config.h, so there is no
@@ -84,7 +85,7 @@ Name: "startmenuicon"; Description: "Create a &Start Menu shortcut"; GroupDescri
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Additional shortcuts:"
 
 [Files]
-Source: "{#StageDirFull}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDirFull}\*"; DestDir: "{app}"; Excludes: "*.pdb,*.ilk"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Bundled, but not installed by Setup: data\ holds the user's own files, and
 ; Setup removes the contents of any directory it created. InstallRelationsData
 ; copies this file next to them instead.

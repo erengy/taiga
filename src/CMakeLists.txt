@@ -165,6 +165,30 @@ endif()
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
 	set_target_properties(taiga PROPERTIES OUTPUT_NAME Taiga)
 	set_target_properties(taiga PROPERTIES WIN32_EXECUTABLE ON)
+
+	if (MSVC)
+		string(TOLOWER "${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}" TAIGA_MSVCRT_ARCH)
+		if (NOT TAIGA_MSVCRT_ARCH MATCHES "^(x64|arm64)$")
+			message(FATAL_ERROR "Unsupported MSVC runtime architecture: ${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}")
+		endif()
+
+		file(GLOB TAIGA_MSVCRT_DLLS "$ENV{VCToolsRedistDir}/${TAIGA_MSVCRT_ARCH}/Microsoft.VC*.CRT/*.dll")
+		if (NOT TAIGA_MSVCRT_DLLS)
+			message(FATAL_ERROR "Unable to locate the MSVC runtime DLLs for the portable Windows build")
+		endif()
+	endif()
+
+	add_custom_command(TARGET taiga POST_BUILD
+		COMMAND Qt6::windeployqt "$<IF:$<CONFIG:Debug>,--debug,--release>" --no-translations "$<TARGET_FILE:taiga>"
+		VERBATIM
+	)
+
+	if (MSVC)
+		add_custom_command(TARGET taiga POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -E copy_if_different ${TAIGA_MSVCRT_DLLS} "$<TARGET_FILE_DIR:taiga>"
+			VERBATIM
+		)
+	endif()
 endif()
 
 add_subdirectory(gui)
