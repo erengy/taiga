@@ -33,6 +33,9 @@ public:
   int animeId() const;
   void setAnimeId(int id);
 
+  const std::string& lookupFolder() const;
+  void setLookupFolder(std::string folder);
+
   std::optional<std::pair<int, int>> episodeNumberRange() const;
   void setEpisodeNumberRange(const std::pair<int, int>& range);
 
@@ -49,6 +52,7 @@ private:
   auto find(const anitomy::ElementKind kind) const;
 
   int animeId_;
+  std::string lookupFolder_;
   std::vector<anitomy::Element> elements_;
 };
 

@@ -31,10 +31,20 @@
 #include "media/anime_utils.hpp"
 #include "track/episode.hpp"
 #include "track/recognition.hpp"
+#include "track/recognition_cache.hpp"
 
 namespace gui {
 
-LibraryModel::LibraryModel(QObject* parent) : QFileSystemModel(parent) {}
+LibraryModel::LibraryModel(QObject* parent) : QFileSystemModel(parent) {
+  connect(track::recognition::cache(), &track::recognition::Cache::foldersChanged, this, [this]() {
+    const auto paths = parsed_.keys();
+    parsed_.clear();
+    for (const auto& path : paths) {
+      const auto cell = index(path, ColumnAnime);
+      if (cell.isValid()) emit dataChanged(cell, cell.siblingAtColumn(ColumnEpisode));
+    }
+  });
+}
 
 int LibraryModel::columnCount(const QModelIndex&) const {
   return NumColumns;
