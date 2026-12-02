@@ -15,6 +15,10 @@ find_package(Qt6 REQUIRED COMPONENTS
 	Widgets
 )
 
+if (WIN32)
+	find_package(Qt6QWebpPlugin REQUIRED CONFIG PATHS "${Qt6_DIR}/../Qt6Gui" NO_DEFAULT_PATH)
+endif()
+
 qt_standard_project_setup(
 	REQUIRES 6.10
 )
