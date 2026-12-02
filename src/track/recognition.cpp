@@ -60,6 +60,10 @@ Episode parseFileInfo(const QFileInfo& info, const anitomy::Options options) {
   Episode episode = track::recognition::parse(fileName, options);
 
   if (!episode.contains(anitomy::ElementKind::Title)) {
+    if (isVideoFile(episode) && episode.contains(anitomy::ElementKind::Episode) &&
+        info.isAbsolute() && info.isFile()) {
+      episode.setLookupFolder(info.path().toStdString());
+    }
     const auto parsed = parseParentDirectories(info);
     if (!parsed.title.empty()) {
       episode.addElement(anitomy::ElementKind::Title, parsed.title);
@@ -75,12 +79,12 @@ Episode parseFileInfo(const QFileInfo& info, const anitomy::Options options) {
 int identify(Episode& episode) {
   cache()->init();
 
-  const auto title = episode.element(anitomy::ElementKind::Title);
-  const auto normalizedTitle = normalize(title);
-
   std::vector<Cache::Data::Match> matches;
 
-  if (const auto data = cache()->find(normalizedTitle)) {
+  if (const auto id = cache()->findFolder(episode.lookupFolder())) {
+    matches.push_back({.id = *id});
+  } else if (const auto data =
+                 cache()->find(normalize(episode.element(anitomy::ElementKind::Title)))) {
     matches.append_range(data->matches | std::views::values | std::ranges::to<std::vector>());
   }
 

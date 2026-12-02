@@ -41,6 +41,14 @@ void Episode::setAnimeId(int id) {
   animeId_ = id;
 }
 
+const std::string& Episode::lookupFolder() const {
+  return lookupFolder_;
+}
+
+void Episode::setLookupFolder(std::string folder) {
+  lookupFolder_ = std::move(folder);
+}
+
 std::optional<std::pair<int, int>> Episode::episodeNumberRange() const {
   const auto numbers = elements(anitomy::ElementKind::Episode);
   if (numbers.empty()) return std::nullopt;

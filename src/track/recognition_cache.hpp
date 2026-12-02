@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include <QHash>
 #include <QObject>
 #include <optional>
 #include <set>
@@ -49,6 +50,8 @@ public:
   bool empty() const;
   const std::optional<Data> find(const std::string& title) const;
 
+  std::optional<int> findFolder(const std::string& path) const;
+
   void clear();
   void init();
 
@@ -56,7 +59,14 @@ public:
   void remove(const anime::Details& item);
   void update(const anime::Details& item);
 
+signals:
+  void foldersChanged();
+
 private:
+  void updateFolder(int id, const QString& path);
+
+  QHash<int, QString> folderById_;
+  bool initialized_ = false;
   std::unordered_map<std::string, Data> titles_;
 };
 

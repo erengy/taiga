@@ -19,6 +19,12 @@
 #include "recognition_cache.hpp"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QSignalBlocker>
+#ifdef Q_OS_WIN
+#include <filesystem>
+#endif
 #include <format>
 
 #include "media/anime_db.hpp"
@@ -27,12 +33,41 @@
 
 namespace track::recognition {
 
+namespace {
+
+QString normalizedFolderPath(QString path) {
+  path = QDir::fromNativeSeparators(path);
+  // Resolving ".." lexically could select the wrong directory after a symlink.
+  if (path.isEmpty() || QFileInfo{path}.isRelative() ||
+      path.split(u'/').contains(QStringLiteral(".."))) {
+    return {};
+  }
+  return QDir::cleanPath(path);
+}
+
+bool sameFolderPath(const QString& path, const QString& configured) {
+  if (path == configured) return true;
+#ifdef Q_OS_WIN
+  if (path.compare(configured, Qt::CaseInsensitive) == 0) {
+    // Windows directories can opt into case sensitivity.
+    std::error_code error;
+    return std::filesystem::equivalent(QFileInfo{path}.filesystemFilePath(),
+                                       QFileInfo{configured}.filesystemFilePath(), error);
+  }
+#endif
+  return false;
+}
+
+}  // namespace
+
 Cache::Cache(QObject* parent) : QObject{parent} {
   connect(anime::db(), &anime::Database::itemUpdated, this, [this](const int id) {
     if (const auto* item = anime::db()->item(id)) {
       update(*item);
     }
   });
+  connect(anime::db(), &anime::Database::itemDeleted, this,
+          [this](int id) { updateFolder(id, {}); });
 }
 
 bool Cache::empty() const {
@@ -45,12 +80,41 @@ const std::optional<Cache::Data> Cache::find(const std::string& title) const {
   return it->second;
 }
 
+std::optional<int> Cache::findFolder(const std::string& path) const {
+  if (path.empty() || folderById_.isEmpty()) return std::nullopt;
+
+  const auto directory = normalizedFolderPath(QString::fromStdString(path));
+  if (directory.isEmpty()) return std::nullopt;
+  std::optional<int> match;
+  for (const auto& [id, folder] : folderById_.asKeyValueRange()) {
+    if (!sameFolderPath(directory, folder)) continue;
+    if (match) return std::nullopt;
+    match = id;
+  }
+  return match;
+}
+
+void Cache::updateFolder(int id, const QString& path) {
+  if (folderById_.value(id) == path) return;
+  if (path.isEmpty()) {
+    folderById_.remove(id);
+  } else {
+    folderById_.insert(id, path);
+  }
+  emit foldersChanged();
+}
+
 void Cache::clear() {
-  return titles_.clear();
+  titles_.clear();
+  folderById_.clear();
+  initialized_ = false;
+  emit foldersChanged();
 }
 
 void Cache::init() {
-  if (!empty()) return;
+  if (initialized_ || anime::db()->items().isEmpty()) return;
+  initialized_ = true;
+  const QSignalBlocker blocker(this);
 
   for (const auto& item : anime::db()->items()) {
     add(item);
@@ -74,7 +138,8 @@ void Cache::add(const anime::Details& item) {
   };
 
   // User-defined titles
-  if (const auto* settings = anime::db()->settings(item.id)) {
+  const auto* settings = anime::db()->settings(item.id);
+  if (settings) {
     for (const auto& synonym : settings->synonyms) {
       add(synonym, 2.0f);
     }
@@ -97,6 +162,9 @@ void Cache::add(const anime::Details& item) {
   for (const auto& synonym : item.titles.synonyms) {
     add(synonym, 0.5f);
   }
+
+  const auto folder = settings ? QString::fromStdString(settings->folder) : QString{};
+  updateFolder(item.id, normalizedFolderPath(folder));
 }
 
 void Cache::remove(const anime::Details& item) {
