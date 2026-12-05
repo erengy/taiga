@@ -134,6 +134,8 @@ target_link_libraries(taiga-gui
 	Qt6::Widgets
 	taiga-config
 	taiga-deps
+	taiga-settings
+	taiga-share
 )
 
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")

@@ -19,7 +19,7 @@ src/
 ├── sync/        AniList/Kitsu/MyAnimeList service integrations
 ├── taiga/       infrastructure: accounts, network, paths, version
 ├── track/       media player detection, episode recognition, update logic
-├── gui/         Qt Widgets UI (static lib "taiga-gui")
+├── gui/         Qt Widgets UI
 ├── resources/   Qt resources: icons, styles, SQL, GraphQL queries, translations
 └── v1/          legacy codebase: reference only, don't edit
 
