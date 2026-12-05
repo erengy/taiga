@@ -27,6 +27,7 @@
 #include <chrono>
 #include <format>
 
+#include "app/configure.hpp"
 #include "app/migration.hpp"
 #include "base/log.hpp"
 #include "base/string.hpp"
@@ -88,6 +89,8 @@ int Application::run() {
     app::migrateSettingsFromV1();
   }
   taiga::settings()->init();
+  app::configure();
+
   anime::db()->init();
   anime::history()->init();
   sync::queue()->init();

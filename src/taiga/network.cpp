@@ -19,7 +19,6 @@
 #include "network.hpp"
 
 #include <QCoreApplication>
-#include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QRestReply>
 #include <QUrl>
@@ -28,52 +27,12 @@
 #include "base/string.hpp"
 #include "taiga/application.hpp"
 #include "taiga/config.h"
-#include "taiga/settings.hpp"
 
 namespace taiga {
-
-namespace {
-
-QNetworkProxy buildProxy() {
-  const auto host = QString::fromStdString(settings()->proxyHost());
-  if (host.isEmpty()) return QNetworkProxy{};
-
-  QNetworkProxy proxy;
-  proxy.setType(settings()->proxyType());
-  proxy.setHostName(host);
-  if (const auto port = settings()->proxyPort(); port >= 0) {
-    proxy.setPort(static_cast<quint16>(port));
-  }
-
-  if (const auto username = settings()->proxyUsername(); !username.empty()) {
-    proxy.setUser(QString::fromStdString(username));
-  }
-  if (const auto password = settings()->proxyPassword(); !password.empty()) {
-    proxy.setPassword(QString::fromStdString(password));
-  }
-
-  return proxy;
-}
-
-}  // namespace
 
 NetworkAccessManager::NetworkAccessManager(QObject* parent) : QNetworkAccessManager{parent} {
   setAutoDeleteReplies(true);
   setTransferTimeout(std::chrono::seconds{10});
-
-  setProxy(buildProxy());
-  connect(settings(), &Settings::changed, this, [this](const QSet<QString>& keys) {
-    // clang-format off
-    static const QSet<QString> relevantKeys{
-        Settings::Key::kProxyType,
-        Settings::Key::kProxyHost,
-        Settings::Key::kProxyPort,
-        Settings::Key::kProxyUsername,
-        Settings::Key::kProxyPassword,
-    };
-    // clang-format on
-    if (keys.intersects(relevantKeys)) setProxy(buildProxy());
-  });
 
   connect(this, &QNetworkAccessManager::finished, this, [](QNetworkReply* reply) {
     if (!app()->isDebug()) return;
