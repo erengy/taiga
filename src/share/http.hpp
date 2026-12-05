@@ -19,8 +19,9 @@
 #pragma once
 
 #include <QObject>
-#include <QSet>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "share/event.hpp"
 #include "track/episode.hpp"
@@ -37,21 +38,28 @@ class Webhook final : public QObject {
   Q_DISABLE_COPY_MOVE(Webhook)
 
 public:
+  struct Options {
+    bool enabled = false;
+    std::string url;
+    std::vector<std::string> headers;  // in "Name: value" format
+  };
+
   Webhook(QObject* parent);
   ~Webhook() override = default;
 
   void init();
 
-private:
   // Sends `stopped` if sharing was disabled while an episode was shared as playing.
-  void applySettings();
-  void onSettingsChanged(const QSet<QString>& keys);
+  void setOptions(Options options);
+
+private:
   void onEpisodeChanged(const std::optional<track::Episode>& episode);
   void onUpdateStateChanged(const track::UpdateState& state);
   void updatePlaying();
 
   void send(const Event& event) const;
 
+  Options options_;
   QTimer* playingTimer_ = nullptr;
   std::optional<track::Episode> episode_;
   std::optional<Event> playing_;  // last `playing` event that was sent

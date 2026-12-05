@@ -28,7 +28,6 @@
 #include "media/anime_utils.hpp"
 #include "share/event.hpp"
 #include "sync/service.hpp"
-#include "taiga/settings.hpp"
 #include "track/media.hpp"
 
 namespace share::discord {
@@ -71,26 +70,16 @@ void Presence::init() {
   };
   connect(anime::db(), &anime::Database::itemUpdated, this, refreshIfCurrent);
   connect(anime::db(), &anime::Database::entryUpdated, this, refreshIfCurrent);
-
-  connect(taiga::settings(), &taiga::Settings::changed, this, &Presence::onSettingsChanged);
-
-  applySettings();
 }
 
-void Presence::applySettings() {
-  if (taiga::settings()->sharingEnabled() && taiga::settings()->discordEnabled()) {
+void Presence::setOptions(const Options& options) {
+  options_ = options;
+
+  if (options_.enabled) {
     activityManager_->open();
   } else {
     activityManager_->close();
   }
-}
-
-void Presence::onSettingsChanged(const QSet<QString>& keys) {
-  static const QSet<QString> relevantKeys{
-      taiga::Settings::Key::kSharingEnabled,
-      taiga::Settings::Key::kDiscordEnabled,
-  };
-  if (keys.intersects(relevantKeys)) applySettings();
 }
 
 void Presence::onEpisodeChanged(const std::optional<track::Episode>& episode) {

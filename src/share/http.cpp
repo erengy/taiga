@@ -24,12 +24,12 @@
 #include <QNetworkRequest>
 #include <QTimer>
 #include <QUrl>
+#include <utility>
 
 #include "base/log.hpp"
 #include "base/string.hpp"
 #include "media/anime_db.hpp"
 #include "taiga/network.hpp"
-#include "taiga/settings.hpp"
 #include "track/media.hpp"
 #include "track/update_decision.hpp"
 #include "track/update_session.hpp"
@@ -38,23 +38,19 @@ namespace share::http {
 
 namespace {
 
-bool isEnabled() {
-  return taiga::settings()->sharingEnabled() && taiga::settings()->webhookEnabled();
-}
-
-std::optional<QUrl> targetUrl() {
-  QUrl url{QString::fromStdString(taiga::settings()->webhookUrl()), QUrl::StrictMode};
+std::optional<QUrl> targetUrl(const std::string& webhookUrl) {
+  QUrl url{QString::fromStdString(webhookUrl), QUrl::StrictMode};
   if (!url.isValid() || url.host().isEmpty()) return std::nullopt;
   if (url.scheme() != u"http" && url.scheme() != u"https") return std::nullopt;
   return url;
 }
 
-QHttpHeaders requestHeaders() {
+QHttpHeaders requestHeaders(const std::vector<std::string>& webhookHeaders) {
   auto headers = taiga::NetworkAccessManager::commonHeaders();
   headers.replaceOrAppend(QHttpHeaders::WellKnownHeader::ContentType, "application/json");
 
   // User-defined headers are in "Name: value" format, and may override the common ones.
-  for (const auto& header : taiga::settings()->webhookHeaders()) {
+  for (const auto& header : webhookHeaders) {
     const auto line = QString::fromStdString(header);
     const auto separator = line.indexOf(u':');
     if (separator <= 0) continue;
@@ -89,22 +85,11 @@ void Webhook::init() {
   };
   connect(anime::db(), &anime::Database::itemUpdated, this, refreshIfCurrent);
   connect(anime::db(), &anime::Database::entryUpdated, this, refreshIfCurrent);
-
-  connect(taiga::settings(), &taiga::Settings::changed, this, &Webhook::onSettingsChanged);
 }
 
-void Webhook::applySettings() {
+void Webhook::setOptions(Options options) {
+  options_ = std::move(options);
   updatePlaying();
-}
-
-void Webhook::onSettingsChanged(const QSet<QString>& keys) {
-  static const QSet<QString> relevantKeys{
-      taiga::Settings::Key::kSharingEnabled,
-      taiga::Settings::Key::kWebhookEnabled,
-      taiga::Settings::Key::kWebhookHeaders,
-      taiga::Settings::Key::kWebhookUrl,
-  };
-  if (keys.intersects(relevantKeys)) applySettings();
 }
 
 void Webhook::onEpisodeChanged(const std::optional<track::Episode>& episode) {
@@ -114,7 +99,7 @@ void Webhook::onEpisodeChanged(const std::optional<track::Episode>& episode) {
 
 void Webhook::onUpdateStateChanged(const track::UpdateState& state) {
   if (state.phase != track::UpdateState::Phase::Committed) return;
-  if (!isEnabled() || !shareableAnime(state.animeId)) return;
+  if (!options_.enabled || !shareableAnime(state.animeId)) return;
 
   send({
       .type = EventType::Updated,
@@ -127,7 +112,7 @@ void Webhook::updatePlaying() {
   playingTimer_->stop();
 
   std::optional<Event> next;
-  if (isEnabled() && episode_) {
+  if (options_.enabled && episode_) {
     if (const auto* item = shareableAnime(episode_->animeId())) {
       next = Event{
           .type = EventType::Playing,
@@ -156,11 +141,11 @@ void Webhook::updatePlaying() {
 }
 
 void Webhook::send(const Event& event) const {
-  const auto url = targetUrl();
+  const auto url = targetUrl(options_.url);
   if (!url) return;
 
   QNetworkRequest request{*url};
-  request.setHeaders(requestHeaders());
+  request.setHeaders(requestHeaders(options_.headers));
 
   const auto data = QJsonDocument{toJson(event)}.toJson(QJsonDocument::Compact);
   auto* reply = taiga::network()->post(request, data);

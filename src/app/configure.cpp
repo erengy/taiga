@@ -26,6 +26,8 @@
 #include <algorithm>
 #include <initializer_list>
 
+#include "share/discord.hpp"
+#include "share/http.hpp"
 #include "sync/queue.hpp"
 #include "sync/service.hpp"
 #include "taiga/network.hpp"
@@ -102,6 +104,21 @@ void apply(const QSet<QString>* keys) {
         .pauseWhenUnfocused = settings.updatePauseWhenUnfocused(),
         .libraryOnly = settings.updateLibraryOnly(),
         .libraryFolders = settings.libraryFolders(),
+    });
+  }
+
+  if (affects({Key::kSharingEnabled, Key::kDiscordEnabled})) {
+    share::discord::presence()->setOptions({
+        .enabled = settings.sharingEnabled() && settings.discordEnabled(),
+    });
+  }
+
+  if (affects(
+          {Key::kSharingEnabled, Key::kWebhookEnabled, Key::kWebhookHeaders, Key::kWebhookUrl})) {
+    share::http::webhook()->setOptions({
+        .enabled = settings.sharingEnabled() && settings.webhookEnabled(),
+        .url = settings.webhookUrl(),
+        .headers = settings.webhookHeaders(),
     });
   }
 }
