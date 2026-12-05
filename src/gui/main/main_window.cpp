@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <optional>
 
+#include "app/application.hpp"
 #include "base/string.hpp"
 #include "gui/common/spinner_widget.hpp"
 #include "gui/history/history_widget.hpp"
@@ -60,7 +61,6 @@
 #include "sync/queue.hpp"
 #include "sync/service.hpp"
 #include "taiga/accounts.hpp"
-#include "taiga/application.hpp"
 #include "track/media.hpp"
 #include "track/update_session.hpp"
 #include "ui_main_window.h"
@@ -90,7 +90,7 @@ MainWindow::MainWindow() : ui_(new Ui::MainWindow) {
 }
 
 MainWindow* mainWindow() {
-  return taiga::app()->mainWindow();
+  return app::get()->mainWindow();
 }
 
 NavigationWidget* MainWindow::navigation() const {
@@ -496,7 +496,7 @@ void MainWindow::navigateToListStatus(anime::list::Status status) {
 void MainWindow::updateTitle() {
   auto title = u"Taiga"_s;
 
-  if (taiga::app()->isDebug()) {
+  if (app::get()->isDebug()) {
     title += u" [debug]"_s;
   }
 

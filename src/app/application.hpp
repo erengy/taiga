@@ -28,7 +28,7 @@ namespace gui {
 class MainWindow;
 }
 
-namespace taiga {
+namespace app {
 
 class Application final : public QApplication {
   Q_OBJECT
@@ -67,8 +67,8 @@ private:
   QPointer<gui::MainWindow> window_;
 };
 
-inline Application* app() {
+inline Application* get() {
   return static_cast<Application*>(qApp);
 }
 
-}  // namespace taiga
+}  // namespace app

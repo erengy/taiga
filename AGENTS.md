@@ -10,14 +10,14 @@ This is the **v2 rewrite** (Qt6/C++23), replacing the legacy codebase in `src/v1
 
 ```
 src/
-├── app/         composition: passes settings to components, imports v1 data
+├── app/         application: startup, passes settings to components, imports v1 data
 ├── base/        low-level utilities
 ├── compat/      reads legacy v1 on-disk data during migration
 ├── media/       anime domain model and library
 ├── settings/    user settings (settings.json)
 ├── share/       sharing what's being watched: Discord rich presence, HTTP webhook
 ├── sync/        AniList/Kitsu/MyAnimeList service integrations
-├── taiga/       app-level: application, accounts, network, version
+├── taiga/       infrastructure: accounts, network, paths, version
 ├── track/       media player detection, episode recognition, update logic
 ├── gui/         Qt Widgets UI (static lib "taiga-gui")
 ├── resources/   Qt resources: icons, styles, SQL, GraphQL queries, translations

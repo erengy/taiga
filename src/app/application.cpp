@@ -46,7 +46,7 @@
 #include "track/media.hpp"
 #include "track/update_session.hpp"
 
-namespace taiga {
+namespace app {
 
 Application::Application(int& argc, char* argv[])
     : QApplication(argc, argv), sharedMemory_(TAIGA_APP_NAME) {
@@ -179,7 +179,7 @@ void Application::activatePreviousInstance() {
 }
 
 void Application::initLogger() const {
-  const auto directory = u"%1/logs"_s.arg(getDataPath());
+  const auto directory = u"%1/logs"_s.arg(taiga::getDataPath());
   QDir().mkpath(directory);
 
   const auto date = QDate::currentDate().toString(Qt::DateFormat::ISODate);
@@ -214,4 +214,4 @@ void Application::parseCommandLine() {
   options_.verbose = parser_.isSet("verbose");
 }
 
-}  // namespace taiga
+}  // namespace app
