@@ -111,8 +111,6 @@ target_sources(taiga PRIVATE
 	taiga/config.h
 	taiga/network.cpp
 	taiga/network.hpp
-	taiga/orange.cpp
-	taiga/orange.hpp
 	taiga/path.cpp
 	taiga/path.hpp
 	taiga/session.cpp

@@ -22,11 +22,9 @@
 #include <QString>
 #include <QWidget>
 
-namespace taiga {
-class Orange;
-}
-
 namespace gui {
+
+class Orange;
 
 class AboutDialogHandler : public QObject {
   Q_OBJECT
@@ -44,7 +42,7 @@ private slots:
 private:
   QMessageBox* messageBox() const;
 
-  taiga::Orange* orange_;
+  Orange* orange_;
   QString previousWindowTitle_;
 };
 

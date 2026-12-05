@@ -27,7 +27,7 @@
 #include <QMouseEvent>
 
 #include "base/string.hpp"
-#include "taiga/orange.hpp"
+#include "gui/main/orange.hpp"
 #include "taiga/version.hpp"
 
 namespace gui {
@@ -129,7 +129,7 @@ void displayAboutDialog(QWidget* parent) {
 }
 
 AboutDialogHandler::AboutDialogHandler(QObject* parent)
-    : QObject(parent), orange_(new taiga::Orange(this)) {
+    : QObject(parent), orange_(new Orange(this)) {
   connect(orange_, &QThread::finished, this, &AboutDialogHandler::resetWindowTitle);
 }
 

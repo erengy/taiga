@@ -53,6 +53,8 @@ target_sources(taiga-gui PRIVATE
 	main/navigation_widget.hpp
 	main/now_playing_widget.cpp
 	main/now_playing_widget.hpp
+	main/orange.cpp
+	main/orange.hpp
 	main/status_bar.cpp
 	main/status_bar.hpp
 	main/status_bar_controller.cpp

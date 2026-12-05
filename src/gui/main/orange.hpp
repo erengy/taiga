@@ -20,7 +20,7 @@
 
 #include <QThread>
 
-namespace taiga {
+namespace gui {
 
 class Orange final : public QThread {
   Q_OBJECT
@@ -34,4 +34,4 @@ protected:
   void run() override;
 };
 
-}  // namespace taiga
+}  // namespace gui

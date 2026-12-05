@@ -51,7 +51,7 @@ constexpr float getDuration(const float duration) {
 
 }  // namespace
 
-namespace taiga {
+namespace gui {
 
 Orange::Orange(QObject* parent) : QThread(parent) {}
 
@@ -69,4 +69,4 @@ void Orange::run() {
   }
 }
 
-}  // namespace taiga
+}  // namespace gui
