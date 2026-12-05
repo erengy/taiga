@@ -25,7 +25,6 @@
 
 #include "base/log.hpp"
 #include "base/string.hpp"
-#include "taiga/application.hpp"
 #include "taiga/config.h"
 
 namespace taiga {
@@ -34,8 +33,8 @@ NetworkAccessManager::NetworkAccessManager(QObject* parent) : QNetworkAccessMana
   setAutoDeleteReplies(true);
   setTransferTimeout(std::chrono::seconds{10});
 
+  // Only logged in debug mode, where debug messages aren't filtered out
   connect(this, &QNetworkAccessManager::finished, this, [](QNetworkReply* reply) {
-    if (!app()->isDebug()) return;
     qDebug() << "Response status:"
              << reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     qDebug() << "Response headers:";
