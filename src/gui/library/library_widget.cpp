@@ -29,7 +29,7 @@
 #include "gui/main/main_window.hpp"
 #include "gui/models/library_model.hpp"
 #include "gui/utils/theme.hpp"
-#include "taiga/settings.hpp"
+#include "settings/settings.hpp"
 #include "ui_main_window.h"
 
 namespace gui {
@@ -110,8 +110,8 @@ LibraryWidget::LibraryWidget(QWidget* parent)
   });
 
   refreshFolders();
-  connect(taiga::settings(), &taiga::Settings::changed, this, [this](const QSet<QString>& keys) {
-    if (keys.contains(taiga::Settings::Key::kLibraryFolders)) refreshFolders();
+  connect(settings::get(), &settings::Settings::changed, this, [this](const QSet<QString>& keys) {
+    if (keys.contains(settings::Key::kLibraryFolders)) refreshFolders();
   });
 }
 
@@ -139,7 +139,7 @@ bool LibraryWidget::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void LibraryWidget::refreshFolders() {
-  const auto folders = taiga::settings()->libraryFolders();
+  const auto folders = settings::get()->libraryFolders();
 
   {
     // Keep the current folder if it's still there.

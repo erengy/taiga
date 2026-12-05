@@ -22,7 +22,7 @@ namespace app {
 
 // Passes settings to the components that depend on them, now and whenever they change. Call
 // before initializing the components, and before anything else connects to
-// `taiga::Settings::changed`, so that components are up to date when others react to the same
+// `settings::Settings::changed`, so that components are up to date when others react to the same
 // change (e.g. the GUI showing the name of the current service).
 void configure();
 

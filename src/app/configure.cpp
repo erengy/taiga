@@ -26,12 +26,12 @@
 #include <algorithm>
 #include <initializer_list>
 
+#include "settings/settings.hpp"
 #include "share/discord.hpp"
 #include "share/http.hpp"
 #include "sync/queue.hpp"
 #include "sync/service.hpp"
 #include "taiga/network.hpp"
-#include "taiga/settings.hpp"
 #include "track/media.hpp"
 #include "track/update_session.hpp"
 
@@ -39,9 +39,9 @@ namespace app {
 
 namespace {
 
-using Key = taiga::Settings::Key;
+using Key = settings::Key;
 
-QNetworkProxy proxy(const taiga::Settings& settings) {
+QNetworkProxy proxy(const settings::Settings& settings) {
   const auto host = QString::fromStdString(settings.proxyHost());
   if (host.isEmpty()) return QNetworkProxy{};
 
@@ -69,7 +69,7 @@ void apply(const QSet<QString>* keys) {
                                [keys](QLatin1StringView key) { return keys->contains(key); });
   };
 
-  const auto& settings = *taiga::settings();
+  const auto& settings = *settings::get();
 
   if (affects({Key::kProxyType, Key::kProxyHost, Key::kProxyPort, Key::kProxyUsername,
                Key::kProxyPassword})) {
@@ -130,7 +130,7 @@ void apply(const QSet<QString>* keys) {
 void configure() {
   apply(nullptr);
 
-  QObject::connect(taiga::settings(), &taiga::Settings::changed, qApp,
+  QObject::connect(settings::get(), &settings::Settings::changed, qApp,
                    [](const QSet<QString>& keys) { apply(&keys); });
 }
 

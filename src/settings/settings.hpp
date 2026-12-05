@@ -30,7 +30,39 @@
 #include "media/anime.hpp"
 #include "track/update_trigger.hpp"
 
-namespace taiga {
+namespace settings {
+
+struct Key {
+  static constexpr QLatin1StringView kAppCloseToTray{"app.closeToTray"};
+  static constexpr QLatin1StringView kAppColorScheme{"app.colorScheme"};
+  static constexpr QLatin1StringView kAppHideNsfw{"app.hideNsfw"};
+  static constexpr QLatin1StringView kAppStartInTray{"app.startInTray"};
+  static constexpr QLatin1StringView kAppStyle{"app.style"};
+  static constexpr QLatin1StringView kAppTitleLanguage{"app.titleLanguage"};
+  static constexpr QLatin1StringView kLibraryFolders{"library.folders"};
+  static constexpr QLatin1StringView kMetaVersion{"meta.version"};
+  static constexpr QLatin1StringView kProxyHost{"network.proxy.host"};
+  static constexpr QLatin1StringView kProxyPassword{"network.proxy.password"};
+  static constexpr QLatin1StringView kProxyPort{"network.proxy.port"};
+  static constexpr QLatin1StringView kProxyType{"network.proxy.type"};
+  static constexpr QLatin1StringView kProxyUsername{"network.proxy.username"};
+  static constexpr QLatin1StringView kDiscordEnabled{"sharing.discord.enabled"};
+  static constexpr QLatin1StringView kSharingEnabled{"sharing.enabled"};
+  static constexpr QLatin1StringView kWebhookEnabled{"sharing.webhook.enabled"};
+  static constexpr QLatin1StringView kWebhookHeaders{"sharing.webhook.headers"};
+  static constexpr QLatin1StringView kWebhookUrl{"sharing.webhook.url"};
+  static constexpr QLatin1StringView kSyncEnabled{"sync.enabled"};
+  static constexpr QLatin1StringView kSyncService{"sync.service"};
+  static constexpr QLatin1StringView kDisabledPlayers{"track.detection.disabledPlayers"};
+  static constexpr QLatin1StringView kDetectionEnabled{"track.detection.enabled"};
+  static constexpr QLatin1StringView kDetectionInterval{"track.detection.interval"};
+  static constexpr QLatin1StringView kStreamingDetectionEnabled{
+      "track.detection.streaming.enabled"};
+  static constexpr QLatin1StringView kUpdateDelay{"track.update.delay"};
+  static constexpr QLatin1StringView kUpdateLibraryOnly{"track.update.libraryOnly"};
+  static constexpr QLatin1StringView kUpdatePauseWhenUnfocused{"track.update.pauseWhenUnfocused"};
+  static constexpr QLatin1StringView kUpdateTrigger{"track.update.trigger"};
+};
 
 class Settings final : public QObject, public base::Settings {
   Q_OBJECT
@@ -40,38 +72,6 @@ public:
   static constexpr QLatin1StringView kAppStyleSystem{"system"};
   static constexpr std::chrono::seconds kUpdateDelayMin{10};
   static constexpr std::chrono::seconds kUpdateDelayMax{3600};
-
-  struct Key {
-    static constexpr QLatin1StringView kAppCloseToTray{"app.closeToTray"};
-    static constexpr QLatin1StringView kAppColorScheme{"app.colorScheme"};
-    static constexpr QLatin1StringView kAppHideNsfw{"app.hideNsfw"};
-    static constexpr QLatin1StringView kAppStartInTray{"app.startInTray"};
-    static constexpr QLatin1StringView kAppStyle{"app.style"};
-    static constexpr QLatin1StringView kAppTitleLanguage{"app.titleLanguage"};
-    static constexpr QLatin1StringView kLibraryFolders{"library.folders"};
-    static constexpr QLatin1StringView kMetaVersion{"meta.version"};
-    static constexpr QLatin1StringView kProxyHost{"network.proxy.host"};
-    static constexpr QLatin1StringView kProxyPassword{"network.proxy.password"};
-    static constexpr QLatin1StringView kProxyPort{"network.proxy.port"};
-    static constexpr QLatin1StringView kProxyType{"network.proxy.type"};
-    static constexpr QLatin1StringView kProxyUsername{"network.proxy.username"};
-    static constexpr QLatin1StringView kDiscordEnabled{"sharing.discord.enabled"};
-    static constexpr QLatin1StringView kSharingEnabled{"sharing.enabled"};
-    static constexpr QLatin1StringView kWebhookEnabled{"sharing.webhook.enabled"};
-    static constexpr QLatin1StringView kWebhookHeaders{"sharing.webhook.headers"};
-    static constexpr QLatin1StringView kWebhookUrl{"sharing.webhook.url"};
-    static constexpr QLatin1StringView kSyncEnabled{"sync.enabled"};
-    static constexpr QLatin1StringView kSyncService{"sync.service"};
-    static constexpr QLatin1StringView kDisabledPlayers{"track.detection.disabledPlayers"};
-    static constexpr QLatin1StringView kDetectionEnabled{"track.detection.enabled"};
-    static constexpr QLatin1StringView kDetectionInterval{"track.detection.interval"};
-    static constexpr QLatin1StringView kStreamingDetectionEnabled{
-        "track.detection.streaming.enabled"};
-    static constexpr QLatin1StringView kUpdateDelay{"track.update.delay"};
-    static constexpr QLatin1StringView kUpdateLibraryOnly{"track.update.libraryOnly"};
-    static constexpr QLatin1StringView kUpdatePauseWhenUnfocused{"track.update.pauseWhenUnfocused"};
-    static constexpr QLatin1StringView kUpdateTrigger{"track.update.trigger"};
-  };
 
   explicit Settings(QObject* parent);
 
@@ -147,6 +147,6 @@ private:
   mutable std::optional<anime::TitleLanguage> appTitleLanguageCache_;
 };
 
-Settings* settings();
+Settings* get();
 
-}  // namespace taiga
+}  // namespace settings

@@ -33,12 +33,12 @@
 #include "gui/utils/theme.hpp"
 #include "media/anime.hpp"
 #include "media/anime_season.hpp"
+#include "settings/settings.hpp"
 #include "sync/anilist/anilist.hpp"
 #include "sync/kitsu/kitsu.hpp"
 #include "sync/myanimelist/myanimelist.hpp"
 #include "sync/service.hpp"
 #include "taiga/session.hpp"
-#include "taiga/settings.hpp"
 
 namespace {
 
@@ -75,11 +75,11 @@ SearchWidget::SearchWidget(QWidget* parent)
                                 taiga::session.searchListSecondarySortOrder());
   proxyModel_->sort(taiga::session.searchListSortColumn(), taiga::session.searchListSortOrder());
   proxyModel_->setFilters(taiga::session.searchListFilters());
-  proxyModel_->setNsfwHidden(taiga::settings()->appHideNsfw());
+  proxyModel_->setNsfwHidden(settings::get()->appHideNsfw());
 
-  connect(taiga::settings(), &taiga::Settings::changed, this, [this](const QSet<QString>& keys) {
-    if (keys.contains(taiga::Settings::Key::kAppHideNsfw)) {
-      proxyModel_->setNsfwHidden(taiga::settings()->appHideNsfw());
+  connect(settings::get(), &settings::Settings::changed, this, [this](const QSet<QString>& keys) {
+    if (keys.contains(settings::Key::kAppHideNsfw)) {
+      proxyModel_->setNsfwHidden(settings::get()->appHideNsfw());
     }
   });
 
@@ -302,9 +302,9 @@ void SearchWidget::initMoreMenu() {
 
   const auto actionHideNsfw =
       moreMenu_->addAction(tr("Hide adult content"), this,
-                           [](bool checked) { taiga::settings()->setAppHideNsfw(checked); });
+                           [](bool checked) { settings::get()->setAppHideNsfw(checked); });
   actionHideNsfw->setCheckable(true);
-  actionHideNsfw->setChecked(taiga::settings()->appHideNsfw());
+  actionHideNsfw->setChecked(settings::get()->appHideNsfw());
 }
 
 void SearchWidget::setViewMode(ListViewMode mode) {

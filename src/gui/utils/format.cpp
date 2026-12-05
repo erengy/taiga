@@ -31,7 +31,7 @@
 #include "media/anime_list.hpp"
 #include "media/anime_season.hpp"
 #include "media/anime_utils.hpp"
-#include "taiga/settings.hpp"
+#include "settings/settings.hpp"
 
 namespace gui {
 
@@ -231,7 +231,7 @@ QString formatListStatus(const anime::list::Status value) {
 }
 
 std::string preferredTitle(const anime::Details& item) {
-  return preferredTitle(item, taiga::settings()->appTitleLanguage());
+  return preferredTitle(item, settings::get()->appTitleLanguage());
 }
 
 }  // namespace gui

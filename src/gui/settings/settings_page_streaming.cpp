@@ -22,7 +22,7 @@
 #include <anisthesia.hpp>
 
 #include "gui/settings/settings_player_list.hpp"
-#include "taiga/settings.hpp"
+#include "settings/settings.hpp"
 #include "ui_settings_dialog.h"
 
 namespace gui {
@@ -34,12 +34,12 @@ SettingsPageStreaming::SettingsPageStreaming(Ui::SettingsDialog* ui, QDialog* di
 }
 
 void SettingsPageStreaming::load() {
-  ui_->streamingEnabledCheckBox->setChecked(taiga::settings()->streamingDetectionEnabled());
+  ui_->streamingEnabledCheckBox->setChecked(settings::get()->streamingDetectionEnabled());
   loadPlayerList(ui_->streamingBrowsersList, anisthesia::PlayerType::WebBrowser);
 }
 
 void SettingsPageStreaming::apply() const {
-  taiga::settings()->setStreamingDetectionEnabled(ui_->streamingEnabledCheckBox->isChecked());
+  settings::get()->setStreamingDetectionEnabled(ui_->streamingEnabledCheckBox->isChecked());
   savePlayerList(ui_->streamingBrowsersList, anisthesia::PlayerType::WebBrowser);
 }
 

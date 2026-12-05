@@ -30,9 +30,9 @@
 #include "media/anime_history.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_list_utils.hpp"
+#include "settings/settings.hpp"
 #include "taiga/accounts.hpp"
 #include "taiga/path.hpp"
-#include "taiga/settings.hpp"
 #include "track/update_trigger.hpp"
 
 namespace app {
@@ -40,7 +40,7 @@ namespace app {
 namespace {
 
 std::string userPath(std::string_view fileName) {
-  const auto service = taiga::settings()->syncService();
+  const auto service = settings::get()->syncService();
   return std::format("{}/v1/user/{}@{}/{}", taiga::getDataPath(),
                      taiga::accounts()->serviceUsername(service), service, fileName);
 }
@@ -51,7 +51,7 @@ void migrateSettingsFromV1() {
   const auto path = std::format("{}/v1/settings.xml", taiga::getDataPath());
   const auto v1 = compat::v1::readSettings(path);
 
-  const auto& settings = *taiga::settings();
+  const auto& settings = *settings::get();
 
   if (v1.appTitleLanguage) settings.setAppTitleLanguage(*v1.appTitleLanguage);
   if (v1.detectionInterval) settings.setDetectionInterval(*v1.detectionInterval);

@@ -50,7 +50,7 @@ Checks: >
 # - readability-make-member-function-const: suggests const for methods that change global state
 # - readability-redundant-access-specifiers: flags Qt's `public slots:` after `public:`
 # - readability-simplify-boolean-expr: explicit `return true;  // reason` branches read better
-HeaderFilterRegex: '.*[/\\]src[/\\](base|compat|gui|media|share|sync|taiga|track)[/\\].*'
+HeaderFilterRegex: '.*[/\\]src[/\\](app|base|compat|gui|media|settings|share|sync|taiga|track)[/\\].*'
 CheckOptions:
   # Types
   readability-identifier-naming.ClassCase: CamelCase

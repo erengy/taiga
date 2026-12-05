@@ -52,6 +52,9 @@ target_sources(taiga PRIVATE
 	media/anime_utils.hpp
 	media/anime.hpp
 
+	settings/settings.cpp
+	settings/settings.hpp
+
 	share/discord.cpp
 	share/discord.hpp
 	share/discord_ipc.cpp
@@ -114,8 +117,6 @@ target_sources(taiga PRIVATE
 	taiga/path.hpp
 	taiga/session.cpp
 	taiga/session.hpp
-	taiga/settings.cpp
-	taiga/settings.hpp
 	taiga/version.cpp
 	taiga/version.hpp
 

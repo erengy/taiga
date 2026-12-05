@@ -52,6 +52,7 @@
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_utils.hpp"
+#include "settings/settings.hpp"
 #include "sync/anilist/anilist.hpp"
 #include "sync/kitsu/kitsu.hpp"
 #include "sync/myanimelist/myanimelist.hpp"
@@ -60,7 +61,6 @@
 #include "taiga/accounts.hpp"
 #include "taiga/application.hpp"
 #include "taiga/session.hpp"
-#include "taiga/settings.hpp"
 #include "track/media.hpp"
 #include "track/update_session.hpp"
 #include "ui_main_window.h"
@@ -142,26 +142,26 @@ void MainWindow::initActions() {
 
   ui_->actionToggleDetection->setChecked(track::media::detection()->isEnabled());
   connect(ui_->actionToggleDetection, &QAction::toggled, this,
-          [](const bool checked) { taiga::settings()->setDetectionEnabled(checked); });
+          [](const bool checked) { settings::get()->setDetectionEnabled(checked); });
 
-  ui_->actionToggleSharing->setChecked(taiga::settings()->sharingEnabled());
+  ui_->actionToggleSharing->setChecked(settings::get()->sharingEnabled());
   connect(ui_->actionToggleSharing, &QAction::toggled, this,
-          [](const bool checked) { taiga::settings()->setSharingEnabled(checked); });
+          [](const bool checked) { settings::get()->setSharingEnabled(checked); });
 
-  ui_->actionToggleSynchronization->setChecked(taiga::settings()->syncEnabled());
+  ui_->actionToggleSynchronization->setChecked(settings::get()->syncEnabled());
   connect(ui_->actionToggleSynchronization, &QAction::toggled, this,
-          [](const bool checked) { taiga::settings()->setSyncEnabled(checked); });
+          [](const bool checked) { settings::get()->setSyncEnabled(checked); });
 
   // Settings can also be changed from the settings dialog.
-  connect(taiga::settings(), &taiga::Settings::changed, this, [this](const QSet<QString>& keys) {
-    if (keys.contains(taiga::Settings::Key::kDetectionEnabled)) {
-      ui_->actionToggleDetection->setChecked(taiga::settings()->detectionEnabled());
+  connect(settings::get(), &settings::Settings::changed, this, [this](const QSet<QString>& keys) {
+    if (keys.contains(settings::Key::kDetectionEnabled)) {
+      ui_->actionToggleDetection->setChecked(settings::get()->detectionEnabled());
     }
-    if (keys.contains(taiga::Settings::Key::kSharingEnabled)) {
-      ui_->actionToggleSharing->setChecked(taiga::settings()->sharingEnabled());
+    if (keys.contains(settings::Key::kSharingEnabled)) {
+      ui_->actionToggleSharing->setChecked(settings::get()->sharingEnabled());
     }
-    if (keys.contains(taiga::Settings::Key::kSyncEnabled)) {
-      ui_->actionToggleSynchronization->setChecked(taiga::settings()->syncEnabled());
+    if (keys.contains(settings::Key::kSyncEnabled)) {
+      ui_->actionToggleSynchronization->setChecked(settings::get()->syncEnabled());
     }
   });
 }
@@ -457,7 +457,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
 
   // Closed by the user, rather than by quitting the application.
   if (event->spontaneous()) {
-    if (taiga::settings()->appCloseToTray() && canHideToTray()) {
+    if (settings::get()->appCloseToTray() && canHideToTray()) {
       hide();
       event->ignore();
       if (!taiga::session.mainWindowTrayNoticeShown()) {

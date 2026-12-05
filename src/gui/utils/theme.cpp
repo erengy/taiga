@@ -27,7 +27,7 @@
 #include "base/log.hpp"
 #include "base/string.hpp"
 #include "gui/utils/svg_icon_engine.hpp"
-#include "taiga/settings.hpp"
+#include "settings/settings.hpp"
 
 namespace gui {
 
@@ -129,15 +129,15 @@ const QIcon& Theme::getIcon(const QString& key, const QString& extension, bool u
 }
 
 void Theme::initStyle() {
-  qApp->styleHints()->setColorScheme(taiga::settings()->appColorScheme());
-  connect(taiga::settings(), &taiga::Settings::changed, this, [](const QSet<QString>& keys) {
-    if (keys.contains(taiga::Settings::Key::kAppColorScheme)) {
-      qApp->styleHints()->setColorScheme(taiga::settings()->appColorScheme());
+  qApp->styleHints()->setColorScheme(settings::get()->appColorScheme());
+  connect(settings::get(), &settings::Settings::changed, this, [](const QSet<QString>& keys) {
+    if (keys.contains(settings::Key::kAppColorScheme)) {
+      qApp->styleHints()->setColorScheme(settings::get()->appColorScheme());
     }
   });
 
-  const auto style = QString::fromStdString(taiga::settings()->appStyle());
-  if (style.compare(taiga::Settings::kAppStyleSystem, Qt::CaseInsensitive) != 0) {
+  const auto style = QString::fromStdString(settings::get()->appStyle());
+  if (style.compare(settings::Settings::kAppStyleSystem, Qt::CaseInsensitive) != 0) {
     qApp->setStyle(style);
   }
 

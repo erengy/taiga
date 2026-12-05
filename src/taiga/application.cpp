@@ -36,12 +36,12 @@
 #include "gui/utils/theme.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_history.hpp"
+#include "settings/settings.hpp"
 #include "share/discord.hpp"
 #include "share/http.hpp"
 #include "sync/queue.hpp"
 #include "taiga/config.h"
 #include "taiga/path.hpp"
-#include "taiga/settings.hpp"
 #include "taiga/version.hpp"
 #include "track/media.hpp"
 #include "track/update_session.hpp"
@@ -85,10 +85,10 @@ int Application::run() {
   connect(&localServer_, &QLocalServer::newConnection, this, &Application::onNewConnection);
   localServer_.listen(TAIGA_APP_NAME);
 
-  if (!taiga::settings()->exists()) {
+  if (!settings::get()->exists()) {
     app::migrateSettingsFromV1();
   }
-  taiga::settings()->init();
+  settings::get()->init();
   app::configure();
 
   // History and queue use the database's connection, so init it first.
@@ -124,7 +124,7 @@ int Application::run() {
   window_ = new gui::MainWindow();
   window_->init();
 
-  if (!(taiga::settings()->appStartInTray() && window_->canHideToTray())) {
+  if (!(settings::get()->appStartInTray() && window_->canHideToTray())) {
     showMainWindow();
   }
 

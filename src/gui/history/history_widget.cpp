@@ -36,9 +36,9 @@
 #include "media/anime_db.hpp"
 #include "media/anime_history.hpp"
 #include "media/anime_utils.hpp"
+#include "settings/settings.hpp"
 #include "sync/queue.hpp"
 #include "sync/service.hpp"
-#include "taiga/settings.hpp"
 
 namespace gui {
 

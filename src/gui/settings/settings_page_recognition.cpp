@@ -22,7 +22,7 @@
 #include <QSpinBox>
 #include <chrono>
 
-#include "taiga/settings.hpp"
+#include "settings/settings.hpp"
 #include "track/update_trigger.hpp"
 #include "ui_settings_dialog.h"
 
@@ -30,35 +30,34 @@ namespace gui {
 
 SettingsPageRecognition::SettingsPageRecognition(Ui::SettingsDialog* ui, QDialog* dialog)
     : SettingsPage(ui, dialog) {
-  using taiga::Settings;
+  using settings::Settings;
 
   ui_->updateDelaySpinBox->setRange(static_cast<int>(Settings::kUpdateDelayMin.count()),
                                     static_cast<int>(Settings::kUpdateDelayMax.count()));
 }
 
 void SettingsPageRecognition::load() {
-  ui_->detectionEnabledCheckBox->setChecked(taiga::settings()->detectionEnabled());
+  ui_->detectionEnabledCheckBox->setChecked(settings::get()->detectionEnabled());
 
-  ui_->updateDelaySpinBox->setValue(static_cast<int>(taiga::settings()->updateDelay().count()));
+  ui_->updateDelaySpinBox->setValue(static_cast<int>(settings::get()->updateDelay().count()));
   const auto onPlayerClose =
-      taiga::settings()->updateTrigger() == track::UpdateTrigger::OnPlayerClose;
+      settings::get()->updateTrigger() == track::UpdateTrigger::OnPlayerClose;
   (onPlayerClose ? ui_->updateOnPlayerCloseRadioButton : ui_->updateAfterDelayRadioButton)
       ->setChecked(true);
-  ui_->updatePauseWhenUnfocusedCheckBox->setChecked(taiga::settings()->updatePauseWhenUnfocused());
-  ui_->updateLibraryOnlyCheckBox->setChecked(taiga::settings()->updateLibraryOnly());
+  ui_->updatePauseWhenUnfocusedCheckBox->setChecked(settings::get()->updatePauseWhenUnfocused());
+  ui_->updateLibraryOnlyCheckBox->setChecked(settings::get()->updateLibraryOnly());
 }
 
 void SettingsPageRecognition::apply() const {
   using std::chrono::seconds;
 
-  taiga::settings()->setUpdateDelay(seconds{ui_->updateDelaySpinBox->value()});
-  taiga::settings()->setUpdateTrigger(ui_->updateOnPlayerCloseRadioButton->isChecked()
-                                          ? track::UpdateTrigger::OnPlayerClose
-                                          : track::UpdateTrigger::AfterDelay);
-  taiga::settings()->setUpdatePauseWhenUnfocused(
-      ui_->updatePauseWhenUnfocusedCheckBox->isChecked());
-  taiga::settings()->setUpdateLibraryOnly(ui_->updateLibraryOnlyCheckBox->isChecked());
-  taiga::settings()->setDetectionEnabled(ui_->detectionEnabledCheckBox->isChecked());
+  settings::get()->setUpdateDelay(seconds{ui_->updateDelaySpinBox->value()});
+  settings::get()->setUpdateTrigger(ui_->updateOnPlayerCloseRadioButton->isChecked()
+                                        ? track::UpdateTrigger::OnPlayerClose
+                                        : track::UpdateTrigger::AfterDelay);
+  settings::get()->setUpdatePauseWhenUnfocused(ui_->updatePauseWhenUnfocusedCheckBox->isChecked());
+  settings::get()->setUpdateLibraryOnly(ui_->updateLibraryOnlyCheckBox->isChecked());
+  settings::get()->setDetectionEnabled(ui_->detectionEnabledCheckBox->isChecked());
 }
 
 }  // namespace gui

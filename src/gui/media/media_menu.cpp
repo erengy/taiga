@@ -45,8 +45,8 @@
 #include "media/anime_list.hpp"
 #include "media/anime_list_utils.hpp"
 #include "media/anime_utils.hpp"
+#include "settings/settings.hpp"
 #include "sync/service.hpp"
-#include "taiga/settings.hpp"
 #include "track/media.hpp"
 #include "track/play.hpp"
 #include "track/scanner.hpp"
@@ -222,7 +222,7 @@ void MediaMenu::matchNowPlaying() const {
 void MediaMenu::openFolder() const {
   const auto& item = items_.front();
 
-  const auto libraryFolders = taiga::settings()->libraryFolders();
+  const auto libraryFolders = settings::get()->libraryFolders();
 
   for (const auto& path : libraryFolders) {
     const auto folder = track::findFolder(QString::fromStdString(path), item.id, libraryFolders);
@@ -240,7 +240,7 @@ void MediaMenu::openFolder() const {
 void MediaMenu::playEpisode(int number) const {
   const auto& item = items_.front();
 
-  if (track::playEpisode(item.id, number, taiga::settings()->libraryFolders())) {
+  if (track::playEpisode(item.id, number, settings::get()->libraryFolders())) {
     mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
     return;
   }
@@ -261,7 +261,7 @@ void MediaMenu::playRandomEpisode() const {
     return;
   }
 
-  if (track::playEpisode(item.id, *number, taiga::settings()->libraryFolders())) {
+  if (track::playEpisode(item.id, *number, settings::get()->libraryFolders())) {
     mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
     return;
   }

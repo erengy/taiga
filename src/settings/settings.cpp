@@ -29,7 +29,7 @@
 #include "taiga/path.hpp"
 #include "taiga/version.hpp"
 
-namespace taiga {
+namespace settings {
 
 Settings::Settings(QObject* parent) : QObject{parent} {}
 
@@ -45,7 +45,7 @@ void Settings::init() const {
 }
 
 QString Settings::fileName() const {
-  return u"%1/settings.json"_s.arg(getDataPath());
+  return u"%1/settings.json"_s.arg(taiga::getDataPath());
 }
 
 void Settings::onValueChanged(QAnyStringView key) const {
@@ -336,9 +336,9 @@ void Settings::setWebhookUrl(const std::string& url) const {
   setValue(Key::kWebhookUrl, url);
 }
 
-Settings* settings() {
+Settings* get() {
   static auto instance = new Settings{qApp};
   return instance;
 }
 
-}  // namespace taiga
+}  // namespace settings

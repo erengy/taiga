@@ -64,7 +64,7 @@ export MSYS_NO_PATHCONV=1
 export CLAZY="$clazy"
 export CLAZY_DB="$root/build"
 export CLAZY_CHECKS="$checks"
-export CLAZY_HEADER_FILTER='.*[/\\]src[/\\](base|compat|gui|media|share|sync|taiga|track)[/\\].*'
+export CLAZY_HEADER_FILTER='.*[/\\]src[/\\](app|base|compat|gui|media|settings|share|sync|taiga|track)[/\\].*'
 
 # One file per job. Each job prints its file and findings together, so parallel
 # output doesn't interleave. clazy exits with 0 even when it reports warnings,

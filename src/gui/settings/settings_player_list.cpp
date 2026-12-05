@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "base/string.hpp"
-#include "taiga/settings.hpp"
+#include "settings/settings.hpp"
 #include "track/media_player.hpp"
 
 namespace gui {
@@ -50,7 +50,7 @@ bool containsName(const std::vector<std::string>& names, const std::string& name
 }  // namespace
 
 void loadPlayerList(QListWidget* list, const anisthesia::PlayerType type) {
-  const auto disabledPlayers = taiga::settings()->disabledPlayers();
+  const auto disabledPlayers = settings::get()->disabledPlayers();
 
   for (const auto& player : getPlayers(type)) {
     auto item = new QListWidgetItem(QString::fromStdString(player.name), list);
@@ -63,7 +63,7 @@ void savePlayerList(const QListWidget* list, const anisthesia::PlayerType type) 
   const auto players = getPlayers(type);
 
   // Keep disabled names that aren't listed here.
-  auto disabledPlayers = taiga::settings()->disabledPlayers();
+  auto disabledPlayers = settings::get()->disabledPlayers();
   std::erase_if(disabledPlayers, [&players](const std::string& name) {
     return std::ranges::any_of(players, [&name](const track::media::Player& player) {
       return isSameName(player.name, name);
@@ -77,7 +77,7 @@ void savePlayerList(const QListWidget* list, const anisthesia::PlayerType type) 
     }
   }
 
-  taiga::settings()->setDisabledPlayers(disabledPlayers);
+  settings::get()->setDisabledPlayers(disabledPlayers);
 }
 
 }  // namespace gui
