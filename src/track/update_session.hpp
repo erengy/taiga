@@ -22,6 +22,8 @@
 #include <QTimer>
 #include <chrono>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "track/episode.hpp"
 #include "track/update_state.hpp"
@@ -34,9 +36,21 @@ class UpdateSession final : public QObject {
   Q_DISABLE_COPY_MOVE(UpdateSession)
 
 public:
+  struct Options {
+    std::chrono::seconds delay{0};
+    UpdateTrigger trigger = UpdateTrigger::AfterDelay;
+    bool pauseWhenUnfocused = false;
+    bool libraryOnly = false;
+    std::vector<std::string> libraryFolders;
+  };
+
   UpdateSession(QObject* parent);
 
   void init();
+
+  // Changes apply to the current media too. Time already watched still counts towards the delay.
+  // Library options apply from the next media.
+  void setOptions(Options options);
 
   const UpdateState& state() const;
 
@@ -48,7 +62,6 @@ signals:
   void confirmationRequested(const track::UpdateState& state);
 
 private:
-  void loadSettings();
   void onEpisodeChanged(std::optional<Episode> episode);
   void onMediaClosed();
   void tick();
@@ -60,10 +73,8 @@ private:
 
   std::optional<Episode> episode_;
   std::chrono::seconds elapsed_{0};
-  std::chrono::seconds delay_{0};
-  UpdateTrigger trigger_ = UpdateTrigger::AfterDelay;
+  Options options_;
   bool outsideLibrary_ = false;
-  bool pauseWhenUnfocused_ = false;
   bool paused_ = false;
   bool dismissed_ = false;
   bool committed_ = false;

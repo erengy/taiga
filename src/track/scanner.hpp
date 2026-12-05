@@ -20,12 +20,16 @@
 
 #include <QString>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace track {
 
-std::optional<QString> findEpisode(const QString& path, const int animeId, const int episodeNumber);
-std::optional<QString> findFolder(const QString& path, const int animeId);
+std::optional<QString> findEpisode(const QString& path, const int animeId, const int episodeNumber,
+                                   const std::vector<std::string>& libraryFolders);
+std::optional<QString> findFolder(const QString& path, const int animeId,
+                                  const std::vector<std::string>& libraryFolders);
 
-bool isInsideLibraryFolders(const QString& path);
+bool isInsideLibraryFolders(const QString& path, const std::vector<std::string>& libraryFolders);
 
 }  // namespace track

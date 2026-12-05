@@ -38,6 +38,7 @@
 #include "media/anime_list.hpp"
 #include "media/anime_utils.hpp"
 #include "sync/service.hpp"
+#include "taiga/settings.hpp"
 #include "track/play.hpp"
 
 namespace gui {
@@ -84,7 +85,7 @@ void ListViewBase::playNextEpisode(const QModelIndex& index) {
     return;
   }
 
-  if (track::playEpisode(item->id, *number)) {
+  if (track::playEpisode(item->id, *number, taiga::settings()->libraryFolders())) {
     mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
     return;
   }

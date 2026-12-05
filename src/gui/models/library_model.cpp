@@ -29,6 +29,7 @@
 #include "base/file.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_utils.hpp"
+#include "taiga/settings.hpp"
 #include "track/episode.hpp"
 #include "track/recognition.hpp"
 
@@ -172,7 +173,7 @@ void LibraryModel::parse(const QString& path) const {
   const auto info = fileInfo(index(path));
   if (!info.isFile()) return;
 
-  auto episode = track::recognition::parseFileInfo(info);
+  auto episode = track::recognition::parseFileInfo(info, taiga::settings()->libraryFolders());
   const auto animeId = track::recognition::identify(episode);
 
   parsed_[path] = ParsedData{

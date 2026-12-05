@@ -225,7 +225,7 @@ void MediaMenu::openFolder() const {
   const auto libraryFolders = taiga::settings()->libraryFolders();
 
   for (const auto& path : libraryFolders) {
-    const auto folder = track::findFolder(QString::fromStdString(path), item.id);
+    const auto folder = track::findFolder(QString::fromStdString(path), item.id, libraryFolders);
     if (folder) {
       qDebug() << "Found folder:" << *folder;
       QDesktopServices::openUrl(QUrl::fromLocalFile(*folder));
@@ -240,7 +240,7 @@ void MediaMenu::openFolder() const {
 void MediaMenu::playEpisode(int number) const {
   const auto& item = items_.front();
 
-  if (track::playEpisode(item.id, number)) {
+  if (track::playEpisode(item.id, number, taiga::settings()->libraryFolders())) {
     mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
     return;
   }
@@ -261,7 +261,7 @@ void MediaMenu::playRandomEpisode() const {
     return;
   }
 
-  if (track::playEpisode(item.id, *number)) {
+  if (track::playEpisode(item.id, *number, taiga::settings()->libraryFolders())) {
     mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
     return;
   }

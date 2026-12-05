@@ -22,19 +22,16 @@
 
 #include "base/file.hpp"
 #include "base/string.hpp"
-#include "taiga/settings.hpp"
 
 namespace track::media {
 
 namespace {
 
-bool isDisabled(const Player& player) {
-  if (player.type == anisthesia::PlayerType::WebBrowser &&
-      !taiga::settings()->streamingDetectionEnabled()) {
+bool isDisabled(const Player& player, const std::vector<std::string>& disabledPlayers,
+                const bool streamingEnabled) {
+  if (player.type == anisthesia::PlayerType::WebBrowser && !streamingEnabled) {
     return true;
   }
-
-  const auto disabledPlayers = taiga::settings()->disabledPlayers();
 
   return std::ranges::any_of(disabledPlayers, [&player](const std::string& name) {
     return compareStrings(player.name, name, Qt::CaseInsensitive) == 0;
@@ -54,11 +51,13 @@ bool parsePlayersData(std::vector<Player>& players) {
   return anisthesia::ParsePlayersData(file.toStdString(), players);
 }
 
-std::vector<Player> getEnabledPlayers(const std::vector<Player>& players) {
+std::vector<Player> getEnabledPlayers(const std::vector<Player>& players,
+                                      const std::vector<std::string>& disabledPlayers,
+                                      const bool streamingEnabled) {
   std::vector<Player> enabledPlayers;
 
   for (const auto& player : players) {
-    if (isDisabled(player)) continue;
+    if (isDisabled(player, disabledPlayers, streamingEnabled)) continue;
 
     enabledPlayers.emplace_back(player);
   }

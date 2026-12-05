@@ -19,6 +19,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 class QFileInfo;
 
@@ -29,6 +30,7 @@ struct PathInfo {
   std::string season;
 };
 
-PathInfo parseParentDirectories(const QFileInfo& info);
+PathInfo parseParentDirectories(const QFileInfo& info,
+                                const std::vector<std::string>& libraryFolders);
 
 }  // namespace track::recognition

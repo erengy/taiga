@@ -24,16 +24,14 @@
 
 #include "base/log.hpp"
 #include "media/anime_db.hpp"
-#include "taiga/settings.hpp"
 #include "track/scanner.hpp"
 
 namespace track {
 
-bool playEpisode(int animeId, int number) {
-  const auto libraryFolders = taiga::settings()->libraryFolders();
-
+bool playEpisode(int animeId, int number, const std::vector<std::string>& libraryFolders) {
   for (const auto& folder : libraryFolders) {
-    const auto episodePath = findEpisode(QString::fromStdString(folder), animeId, number);
+    const auto episodePath =
+        findEpisode(QString::fromStdString(folder), animeId, number, libraryFolders);
     if (episodePath) {
       qDebug() << "Found file:" << *episodePath;
       return QDesktopServices::openUrl(QUrl::fromLocalFile(*episodePath));

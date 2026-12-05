@@ -20,7 +20,9 @@
 
 #include <QFileInfo>
 #include <anitomy.hpp>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace track {
 class Episode;
@@ -29,7 +31,8 @@ class Episode;
 namespace track::recognition {
 
 Episode parse(std::string_view input, const anitomy::Options options = {});
-Episode parseFileInfo(const QFileInfo& info, const anitomy::Options options = {});
+Episode parseFileInfo(const QFileInfo& info, const std::vector<std::string>& libraryFolders,
+                      const anitomy::Options options = {});
 
 int identify(Episode& episode);
 

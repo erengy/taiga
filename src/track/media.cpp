@@ -27,7 +27,6 @@
 
 #include "media/anime.hpp"
 #include "media/anime_db.hpp"
-#include "taiga/settings.hpp"
 #include "track/episode.hpp"
 #include "track/media_player.hpp"
 #include "track/recognition.hpp"
@@ -85,13 +84,14 @@ MediaFields extractMediaFields(const anisthesia::Media& media) {
   return fields;
 }
 
-std::optional<ResolvedMedia> resolveMedia(const MediaFields& fields) {
+std::optional<ResolvedMedia> resolveMedia(const MediaFields& fields,
+                                          const std::vector<std::string>& libraryFolders) {
   if (!fields.files.empty()) {
     // Players may have other files open (e.g. subtitles, external audio tracks,
     // resource files), so pick the first one that is a video file.
     for (const auto& file : fields.files) {
       const QFileInfo fileInfo{QString::fromStdString(file)};
-      auto episode = track::recognition::parseFileInfo(fileInfo);
+      auto episode = track::recognition::parseFileInfo(fileInfo, libraryFolders);
       if (track::recognition::isVideoFile(episode)) {
         return ResolvedMedia{.episode = std::move(episode), .file = file};
       }
@@ -135,28 +135,28 @@ bool Detection::init() {
     return false;
   }
 
-  setPollingEnabled(isEnabled());
-
-  connect(taiga::settings(), &taiga::Settings::changed, this, [this](const QSet<QString>& keys) {
-    static const QSet<QString> relevantKeys{
-        taiga::Settings::Key::kDetectionEnabled,
-        taiga::Settings::Key::kDetectionInterval,
-    };
-    if (keys.intersects(relevantKeys)) setPollingEnabled(isEnabled());
-  });
+  if (options_.enabled) setPollingEnabled(true);
 
   return true;
 }
 
+void Detection::setOptions(Options options) {
+  const bool pollingChanged =
+      options.enabled != options_.enabled || options.interval != options_.interval;
+  options_ = std::move(options);
+
+  // Polling starts in `init`, once players data is loaded.
+  if (pollingChanged && !players_.empty()) setPollingEnabled(options_.enabled);
+}
+
 bool Detection::isEnabled() const {
-  return taiga::settings()->detectionEnabled();
+  return options_.enabled;
 }
 
 void Detection::setPollingEnabled(bool enabled) {
 #ifdef Q_OS_WINDOWS
   if (enabled) {
-    const auto interval = taiga::settings()->detectionInterval();
-    pollTimer_->start(interval);
+    pollTimer_->start(options_.interval);
   } else {
     pollTimer_->stop();
     reset();
@@ -166,7 +166,8 @@ void Detection::setPollingEnabled(bool enabled) {
 
 void Detection::poll() {
 #ifdef Q_OS_WINDOWS
-  const auto players = getEnabledPlayers(players_);
+  const auto players =
+      getEnabledPlayers(players_, options_.disabledPlayers, options_.streamingEnabled);
 
   static const auto mediaProc = [](const anisthesia::MediaInfo&) {
     return true;  // Accept all media
@@ -187,7 +188,7 @@ void Detection::poll() {
   currentMedia_ = flattenMedia(result);
   currentWindowHandle_ = result.window.handle;
 
-  auto resolved = resolveMedia(extractMediaFields(*currentMedia_));
+  auto resolved = resolveMedia(extractMediaFields(*currentMedia_), options_.libraryFolders);
   if (!resolved) {
     reset();
     return;

@@ -30,6 +30,8 @@
 #include "sync/service.hpp"
 #include "taiga/network.hpp"
 #include "taiga/settings.hpp"
+#include "track/media.hpp"
+#include "track/update_session.hpp"
 
 namespace app {
 
@@ -79,6 +81,28 @@ void apply(const QSet<QString>* keys) {
 
   if (affects({Key::kSyncEnabled})) {
     sync::queue()->setOptions({.enabled = settings.syncEnabled()});
+  }
+
+  if (affects({Key::kDetectionEnabled, Key::kDetectionInterval, Key::kDisabledPlayers,
+               Key::kLibraryFolders, Key::kStreamingDetectionEnabled})) {
+    track::media::detection()->setOptions({
+        .enabled = settings.detectionEnabled(),
+        .interval = settings.detectionInterval(),
+        .streamingEnabled = settings.streamingDetectionEnabled(),
+        .disabledPlayers = settings.disabledPlayers(),
+        .libraryFolders = settings.libraryFolders(),
+    });
+  }
+
+  if (affects({Key::kLibraryFolders, Key::kUpdateDelay, Key::kUpdateLibraryOnly,
+               Key::kUpdatePauseWhenUnfocused, Key::kUpdateTrigger})) {
+    track::updateSession()->setOptions({
+        .delay = settings.updateDelay(),
+        .trigger = settings.updateTrigger(),
+        .pauseWhenUnfocused = settings.updatePauseWhenUnfocused(),
+        .libraryOnly = settings.updateLibraryOnly(),
+        .libraryFolders = settings.libraryFolders(),
+    });
   }
 }
 

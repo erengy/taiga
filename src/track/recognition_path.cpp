@@ -26,7 +26,7 @@
 #include <vector>
 
 #include "base/string.hpp"
-#include "taiga/settings.hpp"
+#include "track/recognition.hpp"
 
 namespace track::recognition {
 
@@ -41,9 +41,8 @@ bool isTitle(const anitomy::Element& element) {
   return element.kind == anitomy::ElementKind::Title;
 }
 
-bool isLibraryFolder(const QDir& dir) {
-  return std::ranges::any_of(taiga::settings()->libraryFolders(), [&dir](
-                                                                      const std::string& folder) {
+bool isLibraryFolder(const QDir& dir, const std::vector<std::string>& libraryFolders) {
+  return std::ranges::any_of(libraryFolders, [&dir](const std::string& folder) {
     const auto normalizedPath = [](const QDir& dir) { return dir.absolutePath().toStdString(); };
     const auto path = normalizedPath(dir);
     const auto folderPath = normalizedPath(QDir(QString::fromStdString(folder)));
@@ -80,7 +79,8 @@ std::string findSeasonNumber(const std::string& name) {
   return it != elements.end() ? it->value : std::string{};
 }
 
-DirectoryInfo parseDirectory(const QFileInfo& info) {
+DirectoryInfo parseDirectory(const QFileInfo& info,
+                             const std::vector<std::string>& libraryFolders) {
   constexpr int maxDepth = 2;
 
   QDir dir = info.dir();
@@ -91,7 +91,7 @@ DirectoryInfo parseDirectory(const QFileInfo& info) {
 
     // A library folder, drive root (e.g. "C:"), or anything above cannot be
     // an anime folder.
-    if (isLibraryFolder(dir) || name.contains(':')) break;
+    if (isLibraryFolder(dir, libraryFolders) || name.contains(':')) break;
 
     if (!isInvalidDirectoryName(name)) return {name, season};
 
@@ -123,8 +123,9 @@ std::string extractTitle(const std::string& directoryName) {
 
 }  // namespace
 
-PathInfo parseParentDirectories(const QFileInfo& info) {
-  const auto dirInfo = parseDirectory(info);
+PathInfo parseParentDirectories(const QFileInfo& info,
+                                const std::vector<std::string>& libraryFolders) {
+  const auto dirInfo = parseDirectory(info, libraryFolders);
   if (dirInfo.name.empty()) return {};
 
   return {extractTitle(dirInfo.name), dirInfo.season};

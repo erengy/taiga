@@ -20,6 +20,7 @@
 
 #include <QFileInfo>
 #include <anitomy.hpp>
+#include <utility>
 
 #include "base/string.hpp"
 #include "media/anime.hpp"
@@ -51,13 +52,14 @@ Episode parse(std::string_view input, const anitomy::Options options) {
   return episode;
 }
 
-Episode parseFileInfo(const QFileInfo& info, const anitomy::Options options) {
+Episode parseFileInfo(const QFileInfo& info, const std::vector<std::string>& libraryFolders,
+                      const anitomy::Options options) {
   const auto fileName = info.fileName().toStdString();
 
   Episode episode = track::recognition::parse(fileName, options);
 
   if (!episode.contains(anitomy::ElementKind::Title)) {
-    const auto parsed = parseParentDirectories(info);
+    const auto parsed = parseParentDirectories(info, libraryFolders);
     if (!parsed.title.empty()) {
       episode.addElement(anitomy::ElementKind::Title, parsed.title);
     }
