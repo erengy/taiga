@@ -18,8 +18,8 @@
 
 #include "recognition_relations.hpp"
 
-#include <QRegularExpression>
-#include <limits>
+#include <anime_relations.hpp>
+#include <format>
 
 #include "base/file.hpp"
 #include "base/log.hpp"
@@ -31,34 +31,36 @@ namespace track::recognition {
 
 namespace {
 
-QString readRelationsFile() {
-  const auto path = u"%1/anime-relations.txt"_s.arg(taiga::getDataPath());
+const anime_relations::Map& relations() {
+  static const auto instance = [] {
+    const auto path = u"%1/anime-relations.txt"_s.arg(taiga::getDataPath());
 
-  const auto contents = base::readFile(path);
-  if (contents.isEmpty()) {
-    qWarning() << "Could not read anime relations data:" << path;
-  }
+    const auto contents = base::readFile(path);
+    if (contents.isEmpty()) {
+      qWarning() << "Could not read anime relations data:" << path;
+    }
 
-  return contents;
+    const auto document = anime_relations::parse_document(contents.toStdString());
+
+    for (const auto& [line, kind, text] : document.errors) {
+      qWarning() << std::format("Could not parse anime relations data at line {} ({}):", line, kind)
+                 << text;
+    }
+
+    return anime_relations::Map{document};
+  }();
+
+  return instance;
 }
 
-Relations& relationsFor(const int column) {
-  static std::unordered_map<int, Relations> cache;
-
-  auto [it, inserted] = cache.try_emplace(column);
-  if (inserted) it->second.load(readRelationsFile(), column);
-
-  return it->second;
-}
-
-std::optional<int> serviceIdColumn(const sync::ServiceId serviceId) {
+std::optional<anime_relations::Service> relationsService(const sync::ServiceId serviceId) {
   switch (serviceId) {
     case sync::ServiceId::MyAnimeList:
-      return 0;
+      return anime_relations::Service::MyAnimeList;
     case sync::ServiceId::Kitsu:
-      return 1;
+      return anime_relations::Service::Kitsu;
     case sync::ServiceId::AniList:
-      return 2;
+      return anime_relations::Service::AniList;
     default:
       return std::nullopt;
   }
@@ -66,123 +68,17 @@ std::optional<int> serviceIdColumn(const sync::ServiceId serviceId) {
 
 }  // namespace
 
-void Relations::addRule(const int id, const std::pair<int, int>& sourceRange,
-                        const int destinationId, const std::pair<int, int>& destinationRange) {
-  rules_[id].push_back({destinationId, sourceRange, destinationRange});
-}
-
-void Relations::parseRule(const QString& rule, const int column) {
-  // See deps/anime-relations/README.md
-  static const QRegularExpression pattern{
-      // clang-format off
-      R"(^(?<src_ids>(?:\d+|[?~])(?:\|(?:\d+|[?~]))*):(?<src_start>\d+)(?:-(?<src_end>\d+|\?))? -> )"
-       R"((?<dst_ids>(?:\d+|[?~])(?:\|(?:\d+|[?~]))*):(?<dst_start>\d+)(?:-(?<dst_end>\d+|\?))?(?<bang>!)?$)"
-      // clang-format on
-  };
-
-  const auto match = pattern.match(rule);
-  if (!match.hasMatch()) {
-    qWarning() << "Could not parse anime relations rule:" << rule;
-    return;
-  }
-
-  const auto getId = [&](const QString& group) -> std::optional<int> {
-    const auto ids = match.captured(group).split(u'|');
-    if (column >= ids.size()) return std::nullopt;
-    bool ok = false;
-    const int value = ids.at(column).toInt(&ok);
-    // `!ok` means we captured `?` or `~`, which is handled differently
-    // for source and destination IDs.
-    return ok ? std::optional{value} : std::nullopt;
-  };
-
-  const auto getRange = [&](const QString& first, const QString& second) -> std::pair<int, int> {
-    const int start = match.captured(first).toInt();
-    const auto end = match.captured(second);
-    if (end.isEmpty()) return {start, start};
-    bool ok = false;
-    const int value = end.toInt(&ok);
-    // `!ok` means we captured `?`, so the range is open-ended.
-    return {start, ok ? value : std::numeric_limits<int>::max()};
-  };
-
-  const auto sourceId = getId("src_ids");
-  if (!sourceId) return;  // cannot work with missing source ID
-  const auto sourceRange = getRange("src_start", "src_end");
-
-  // Repeat the source ID if destination ID is missing (i.e. `~`).
-  const auto destinationId = getId("dst_ids").value_or(*sourceId);
-  const auto destinationRange = getRange("dst_start", "dst_end");
-
-  addRule(*sourceId, sourceRange, destinationId, destinationRange);
-
-  if (!match.captured("bang").isEmpty()) {
-    // `!` shorthand: Redirect destination to itself.
-    addRule(destinationId, sourceRange, destinationId, destinationRange);
-  }
-}
-
-void Relations::load(const QString& contents, const int column) {
-  bool inRulesSection = false;
-
-  for (auto line : contents.split(u'\n')) {
-    line = line.trimmed();
-
-    if (line.isEmpty() || line.startsWith(u'#')) continue;
-
-    if (line.startsWith("::")) {
-      inRulesSection = (line == "::rules");
-      continue;
-    }
-
-    if (!inRulesSection) continue;
-
-    if (line.startsWith(u'-')) line = line.mid(1).trimmed();
-
-    parseRule(line, column);
-  }
-}
-
-std::optional<Redirection> Relations::find(const int id, const int episodeNumber) const {
-  const auto it = rules_.find(id);
-  if (it == rules_.end()) return std::nullopt;
-
-  for (const auto& rule : it->second) {
-    const int distance = episodeNumber - rule.sourceRange.first;
-    if (distance < 0) continue;
-    if (episodeNumber > rule.sourceRange.second) continue;
-
-    int destination = rule.destinationRange.first;
-    if (rule.destinationRange.first != rule.destinationRange.second) destination += distance;
-    if (destination > rule.destinationRange.second) continue;
-
-    return Redirection{
-        .id = rule.destinationId,
-        .episodeRange = {destination, destination},
-    };
-  }
-
-  return std::nullopt;
-}
-
 std::optional<Redirection> findRedirection(const int id, const std::pair<int, int>& episodeRange) {
-  const auto column = serviceIdColumn(sync::currentServiceId());
-  if (!column) return std::nullopt;
+  const auto service = relationsService(sync::currentServiceId());
+  if (!service) return std::nullopt;
 
-  const auto& relations = relationsFor(*column);
-
-  const auto first = relations.find(id, episodeRange.first);
-  if (!first) return std::nullopt;
-
-  if (episodeRange.first == episodeRange.second) return first;
-
-  const auto second = relations.find(id, episodeRange.second);
-  if (!second) return std::nullopt;
-  if (first->id != second->id) return std::nullopt;  // must redirect to the same anime
+  const auto redirection =
+      relations().find(*service, id, {episodeRange.first, episodeRange.second});
+  if (!redirection) return std::nullopt;
 
   return Redirection{
-      .id = first->id,
-      .episodeRange = {first->episodeRange.first, second->episodeRange.first},
+      .id = redirection->id,
+      .episodeRange = {redirection->episodes.first, redirection->episodes.last},
   };
 }
 
