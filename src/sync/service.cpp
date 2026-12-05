@@ -33,7 +33,6 @@
 #include "sync/queue.hpp"
 #include "taiga/accounts.hpp"
 #include "taiga/network.hpp"
-#include "taiga/settings.hpp"
 
 namespace sync {
 
@@ -72,9 +71,21 @@ void Service::onAuthenticationCompleted(bool authenticated) {
 
 ////////////////////////////////////////////////////////////////////////////////
 
+namespace {
+
+ServiceId& currentServiceIdRef() {
+  static ServiceId instance = ServiceId::Unknown;
+  return instance;
+}
+
+}  // namespace
+
 ServiceId currentServiceId() {
-  const auto slug = QString::fromStdString(taiga::settings()->syncService());
-  return serviceIdFromSlug(slug);
+  return currentServiceIdRef();
+}
+
+void setCurrentServiceId(const ServiceId serviceId) {
+  currentServiceIdRef() = serviceId;
 }
 
 ServiceId serviceIdFromSlug(const QString& slug) {

@@ -26,6 +26,8 @@
 #include <algorithm>
 #include <initializer_list>
 
+#include "sync/queue.hpp"
+#include "sync/service.hpp"
 #include "taiga/network.hpp"
 #include "taiga/settings.hpp"
 
@@ -68,6 +70,15 @@ void apply(const QSet<QString>* keys) {
   if (affects({Key::kProxyType, Key::kProxyHost, Key::kProxyPort, Key::kProxyUsername,
                Key::kProxyPassword})) {
     taiga::network()->setProxy(proxy(settings));
+  }
+
+  if (affects({Key::kSyncService})) {
+    sync::setCurrentServiceId(
+        sync::serviceIdFromSlug(QString::fromStdString(settings.syncService())));
+  }
+
+  if (affects({Key::kSyncEnabled})) {
+    sync::queue()->setOptions({.enabled = settings.syncEnabled()});
   }
 }
 

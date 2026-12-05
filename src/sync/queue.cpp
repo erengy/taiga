@@ -210,8 +210,12 @@ void Queue::reconcile(const int animeId, const ListEntry* remote) {
   }
 }
 
+void Queue::setOptions(const Options& options) {
+  options_ = options;
+}
+
 void Queue::processAutomatically() {
-  if (!taiga::settings()->syncEnabled()) return;
+  if (!options_.enabled) return;
   if (!isUserAuthenticated() && !willAuthenticate()) return;
 
   process();
