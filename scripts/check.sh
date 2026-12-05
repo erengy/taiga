@@ -6,15 +6,18 @@
 #
 # 1. License header: updates the copyright range of changed files to end in the
 #    current year, and fails if a file has no header.
-# 2. clang-format -i on every file.
-# 3. clang-tidy on every .cpp file, plus each changed header's own .cpp file
+# 2. Options: fails if code outside src/app/ calls setOptions() or
+#    sync::setCurrentServiceId(), since those come from the settings.
+# 3. clang-format -i on every file.
+# 4. clang-tidy on every .cpp file, plus each changed header's own .cpp file
 #    (or, for a header without one, one .cpp file that includes it).
-# 4. clazy on the same .cpp files (via clazy.sh, skipped if not installed).
+# 5. clazy on the same .cpp files (via clazy.sh, skipped if not installed).
 #
 # clang-tidy and clazy run on files in parallel. They use
 # build/compile_commands.json, which every build copies there from its preset's
 # build directory, so build the project first. Exits with 1 if a header is
-# missing or clang-tidy or clazy report anything.
+# missing, options are set outside src/app/, or clang-tidy or clazy report
+# anything.
 
 set -u
 
@@ -124,6 +127,18 @@ for file in $files; do
     sed -i.bak "1,5s/\(Copyright (C) 2010-\)[0-9]\{4\}/\1$year/" "$file" && rm -f "$file.bak"
     echo "$file: updated copyright year to $year"
   fi
+done
+
+# Only app/ passes settings to components. Declarations and definitions start
+# with the return type.
+echo "== options ($count files)"
+for file in $files; do
+  case "$file" in src/app/*) continue ;; esac
+  for line in $(grep -nE '(setOptions|setCurrentServiceId)\(' "$file" |
+                grep -vE 'void [A-Za-z_:]*(setOptions|setCurrentServiceId)\('); do
+    echo "$file:${line%%:*}: only src/app/ sets options; change the setting instead"
+    failed=1
+  done
 done
 
 echo "== clang-format ($count files)"
