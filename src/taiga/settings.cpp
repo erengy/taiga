@@ -26,8 +26,6 @@
 #include <utility>
 
 #include "base/string.hpp"
-#include "compat/settings.hpp"
-#include "taiga/accounts.hpp"
 #include "taiga/path.hpp"
 #include "taiga/version.hpp"
 
@@ -35,19 +33,13 @@ namespace taiga {
 
 Settings::Settings(QObject* parent) : QObject{parent} {}
 
+bool Settings::exists() const {
+  return QFile::exists(fileName());
+}
+
 void Settings::init() const {
   const auto appVersion = taiga::version().to_string();
-
-  // v1 to v2
-  if (!QFile::exists(fileName())) {
-    compat::v1::readSettings(std::format("{}/v1/settings.xml", getDataPath()), *this, *accounts());
-    setValue(Key::kMetaVersion, appVersion);
-    return;
-  }
-
-  // v2.x
-  const auto fileVersion = value(Key::kMetaVersion).toString().toStdString();
-  if (fileVersion != appVersion) {
+  if (value(Key::kMetaVersion).toString().toStdString() != appVersion) {
     setValue(Key::kMetaVersion, appVersion);
   }
 }

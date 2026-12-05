@@ -1,0 +1,76 @@
+/**
+ * Taiga
+ * Copyright (C) 2010-2026, Eren Okka
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include "migration.hpp"
+
+#include <format>
+
+#include "compat/settings.hpp"
+#include "taiga/accounts.hpp"
+#include "taiga/path.hpp"
+#include "taiga/settings.hpp"
+#include "track/update_trigger.hpp"
+
+namespace app {
+
+void migrateSettingsFromV1() {
+  const auto path = std::format("{}/v1/settings.xml", taiga::getDataPath());
+  const auto v1 = compat::v1::readSettings(path);
+
+  const auto& settings = *taiga::settings();
+
+  if (v1.appTitleLanguage) settings.setAppTitleLanguage(*v1.appTitleLanguage);
+  if (v1.detectionInterval) settings.setDetectionInterval(*v1.detectionInterval);
+  if (v1.disabledPlayers) settings.setDisabledPlayers(*v1.disabledPlayers);
+  if (v1.discordEnabled) settings.setDiscordEnabled(*v1.discordEnabled);
+  if (v1.libraryFolders) settings.setLibraryFolders(*v1.libraryFolders);
+  if (v1.proxyType) settings.setProxyType(*v1.proxyType);
+  if (v1.proxyHost) settings.setProxyHost(*v1.proxyHost);
+  if (v1.proxyPort) settings.setProxyPort(*v1.proxyPort);
+  if (v1.proxyUsername) settings.setProxyUsername(*v1.proxyUsername);
+  if (v1.proxyPassword) settings.setProxyPassword(*v1.proxyPassword);
+  if (v1.sharingEnabled) settings.setSharingEnabled(*v1.sharingEnabled);
+  if (v1.streamingDetectionEnabled) {
+    settings.setStreamingDetectionEnabled(*v1.streamingDetectionEnabled);
+  }
+  if (v1.syncService) settings.setSyncService(*v1.syncService);
+  if (v1.updateDelay) settings.setUpdateDelay(*v1.updateDelay);
+  if (v1.updateLibraryOnly) settings.setUpdateLibraryOnly(*v1.updateLibraryOnly);
+  if (v1.updatePauseWhenUnfocused) {
+    settings.setUpdatePauseWhenUnfocused(*v1.updatePauseWhenUnfocused);
+  }
+  if (v1.updateOnPlayerClose) {
+    settings.setUpdateTrigger(*v1.updateOnPlayerClose ? track::UpdateTrigger::OnPlayerClose
+                                                      : track::UpdateTrigger::AfterDelay);
+  }
+
+  const auto& accounts = *taiga::accounts();
+
+  if (v1.anilistUsername) accounts.setAnilistUsername(*v1.anilistUsername);
+  if (v1.anilistToken) accounts.setAnilistToken(*v1.anilistToken);
+  if (v1.kitsuEmail) accounts.setKitsuEmail(*v1.kitsuEmail);
+  if (v1.kitsuUsername) accounts.setKitsuUsername(*v1.kitsuUsername);
+  if (v1.kitsuPassword) accounts.setKitsuPassword(*v1.kitsuPassword);
+  if (v1.myanimelistUsername) accounts.setMyanimelistUsername(*v1.myanimelistUsername);
+  if (v1.myanimelistAccessToken) accounts.setMyanimelistAccessToken(*v1.myanimelistAccessToken);
+  if (v1.myanimelistRefreshToken) {
+    accounts.setMyanimelistRefreshToken(*v1.myanimelistRefreshToken);
+  }
+}
+
+}  // namespace app

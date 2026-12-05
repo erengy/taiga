@@ -75,6 +75,7 @@ public:
 
   explicit Settings(QObject* parent);
 
+  bool exists() const;
   void init() const;
 
   bool appCloseToTray() const;

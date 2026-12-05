@@ -27,6 +27,7 @@
 #include <chrono>
 #include <format>
 
+#include "app/migration.hpp"
 #include "base/log.hpp"
 #include "base/string.hpp"
 #include "gui/main/main_window.hpp"
@@ -83,6 +84,9 @@ int Application::run() {
   connect(&localServer_, &QLocalServer::newConnection, this, &Application::onNewConnection);
   localServer_.listen(TAIGA_APP_NAME);
 
+  if (!taiga::settings()->exists()) {
+    app::migrateSettingsFromV1();
+  }
   taiga::settings()->init();
   anime::db()->init();
   anime::history()->init();

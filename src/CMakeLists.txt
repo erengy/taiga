@@ -5,6 +5,9 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR})
 add_executable(taiga)
 
 target_sources(taiga PRIVATE
+	app/migration.cpp
+	app/migration.hpp
+
 	base/chrono.cpp
 	base/chrono.hpp
 	base/file.cpp
