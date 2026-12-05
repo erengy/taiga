@@ -27,7 +27,6 @@
 
 #include "base/string.hpp"
 #include "compat/settings.hpp"
-#include "sync/service.hpp"
 #include "taiga/accounts.hpp"
 #include "taiga/path.hpp"
 #include "taiga/version.hpp"
@@ -173,9 +172,7 @@ bool Settings::syncEnabled() const {
 }
 
 std::string Settings::syncService() const {
-  return value(Key::kSyncService, sync::serviceSlug(sync::ServiceId::AniList))
-      .toString()
-      .toStdString();
+  return value(Key::kSyncService, u"anilist"_s).toString().toStdString();
 }
 
 std::chrono::seconds Settings::updateDelay() const {
