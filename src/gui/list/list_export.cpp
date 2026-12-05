@@ -16,7 +16,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "anime_list_export.hpp"
+#include "list_export.hpp"
 
 #include <QDateTime>
 #include <QXmlStreamWriter>
@@ -36,7 +36,7 @@
 #include "taiga/accounts.hpp"
 #include "taiga/version.hpp"
 
-namespace anime::list {
+namespace gui {
 
 bool exportAsMarkdown(const std::string& path) {
   std::map<anime::list::Status, std::vector<std::string>> statusLists;
@@ -61,7 +61,7 @@ bool exportAsMarkdown(const std::string& path) {
   QString text;
   for (const auto& [status, list] : statusLists) {
     if (!text.isEmpty()) text += "\n";
-    text += u"# %1\n\n"_s.arg(gui::formatListStatus(status));
+    text += u"# %1\n\n"_s.arg(formatListStatus(status));
     for (const auto& line : list) {
       text += u"- %1\n"_s.arg(line);
     }
@@ -170,4 +170,4 @@ bool exportAsXml(const std::string& path) {
   return true;
 }
 
-}  // namespace anime::list
+}  // namespace gui

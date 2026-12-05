@@ -31,6 +31,7 @@
 #include "gui/common/anime_list_context.hpp"
 #include "gui/common/anime_list_view.hpp"
 #include "gui/common/anime_list_view_cards.hpp"
+#include "gui/list/list_export.hpp"
 #include "gui/main/main_window.hpp"
 #include "gui/main/navigation_widget.hpp"
 #include "gui/main/status_bar_controller.hpp"
@@ -38,7 +39,6 @@
 #include "gui/models/anime_list_proxy_model.hpp"
 #include "gui/utils/session.hpp"
 #include "gui/utils/theme.hpp"
-#include "media/anime_list_export.hpp"
 
 namespace gui {
 
@@ -216,10 +216,10 @@ void ListWidget::initMoreMenu() {
   };
 
   moreMenu_->addAction(tr("Export as Markdown..."), this,
-                       [this]() { exportAs(this, "md", &anime::list::exportAsMarkdown); });
+                       [this]() { exportAs(this, "md", &exportAsMarkdown); });
 
   moreMenu_->addAction(tr("Export as XML..."), this,
-                       [this]() { exportAs(this, "xml", &anime::list::exportAsXml); });
+                       [this]() { exportAs(this, "xml", &exportAsXml); });
 }
 
 }  // namespace gui

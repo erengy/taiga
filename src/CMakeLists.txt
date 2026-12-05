@@ -42,8 +42,6 @@ target_sources(taiga PRIVATE
 	media/anime_db.hpp
 	media/anime_history.cpp
 	media/anime_history.hpp
-	media/anime_list_export.cpp
-	media/anime_list_export.hpp
 	media/anime_list_utils.cpp
 	media/anime_list_utils.hpp
 	media/anime_list.hpp

@@ -38,6 +38,8 @@ target_sources(taiga-gui PRIVATE
 	library/library_widget.cpp
 	library/library_widget.hpp
 
+	list/list_export.cpp
+	list/list_export.hpp
 	list/list_widget.cpp
 	list/list_widget.hpp
 
