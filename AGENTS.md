@@ -47,8 +47,7 @@ setup/           NSIS installer
 
 ## Code patterns
 
-- Singletons: app-wide `QObject`s are reached through an accessor declared in the header and defined in the `.cpp` (a function-local `static` parented to `qApp`, like `taiga::settings()`), not `inline` globals.
-- Settings: use `taiga::Settings::Key` constants. Code that writes settings only writes them; components that depend on them react to `taiga::Settings::changed` (emitted once per batch of keys).
+- Code that writes settings only writes them. Components that depend on them react to `taiga::Settings::changed` (emitted once per batch of keys).
 
 ## Building
 
