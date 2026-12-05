@@ -24,6 +24,7 @@
 #include "base/log.hpp"
 #include "media/anime_list.hpp"
 #include "sync/service.hpp"
+#include "taiga/accounts.hpp"
 
 namespace sync::anilist {
 
@@ -173,6 +174,10 @@ RatingSystem parseRatingSystem(const QString& value) {
   };
   // clang-format on
   return table.value(value, kDefaultRatingSystem);
+}
+
+RatingSystem userRatingSystem() {
+  return parseRatingSystem(QString::fromStdString(taiga::accounts()->anilistRatingSystem()));
 }
 
 }  // namespace sync::anilist

@@ -23,18 +23,6 @@
 
 #include "base/settings.hpp"
 
-namespace sync {
-
-namespace anilist {
-enum class RatingSystem;
-}
-
-namespace kitsu {
-enum class RatingSystem;
-}
-
-}  // namespace sync
-
 namespace taiga {
 
 class Accounts final : public QObject, public base::Settings {
@@ -45,7 +33,7 @@ public:
   explicit Accounts(QObject* parent);
 
   bool anilistAuthenticated() const;
-  sync::anilist::RatingSystem anilistRatingSystem() const;
+  std::string anilistRatingSystem() const;
   std::string anilistUsername() const;
   std::string anilistToken() const;
 
@@ -53,7 +41,7 @@ public:
   std::string kitsuAccessToken() const;
   std::string kitsuDisplayName() const;
   std::string kitsuEmail() const;
-  sync::kitsu::RatingSystem kitsuRatingSystem() const;
+  std::string kitsuRatingSystem() const;
   std::string kitsuRefreshToken() const;
   std::string kitsuUserId() const;
   std::string kitsuUsername() const;

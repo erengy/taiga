@@ -25,6 +25,7 @@
 #include "base/log.hpp"
 #include "media/anime_list.hpp"
 #include "sync/service.hpp"
+#include "taiga/accounts.hpp"
 
 namespace sync::kitsu {
 
@@ -131,6 +132,10 @@ RatingSystem parseRatingSystem(const QString& value) {
       {"advanced", RatingSystem::Advanced},
   };
   return table.value(value, kDefaultRatingSystem);
+}
+
+RatingSystem userRatingSystem() {
+  return parseRatingSystem(QString::fromStdString(taiga::accounts()->kitsuRatingSystem()));
 }
 
 }  // namespace sync::kitsu

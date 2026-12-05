@@ -41,4 +41,6 @@ int parseListScore(const int value);
 int fromListScore(const int value);
 RatingSystem parseRatingSystem(const QString& value);
 
+RatingSystem userRatingSystem();
+
 }  // namespace sync::kitsu

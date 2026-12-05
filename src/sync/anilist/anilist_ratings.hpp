@@ -43,4 +43,6 @@ QString formatRating(int value, const RatingSystem ratingSystem);
 
 RatingSystem parseRatingSystem(const QString& value);
 
+RatingSystem userRatingSystem();
+
 }  // namespace sync::anilist
