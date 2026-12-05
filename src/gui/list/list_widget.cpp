@@ -36,9 +36,9 @@
 #include "gui/main/status_bar_controller.hpp"
 #include "gui/models/anime_list_model.hpp"
 #include "gui/models/anime_list_proxy_model.hpp"
+#include "gui/utils/session.hpp"
 #include "gui/utils/theme.hpp"
 #include "media/anime_list_export.hpp"
-#include "taiga/session.hpp"
 
 namespace gui {
 
@@ -49,12 +49,12 @@ ListWidget::ListWidget(QWidget* parent)
       sortMenu_(new QMenu(this)),
       viewMenu_(new QMenu(this)),
       moreMenu_(new QMenu(this)) {
-  proxyModel_->setSecondarySort(taiga::session.animeListSecondarySortColumn(),
-                                taiga::session.animeListSecondarySortOrder());
-  proxyModel_->sort(taiga::session.animeListSortColumn(), taiga::session.animeListSortOrder());
+  proxyModel_->setSecondarySort(session.animeListSecondarySortColumn(),
+                                session.animeListSecondarySortOrder());
+  proxyModel_->sort(session.animeListSortColumn(), session.animeListSortOrder());
 
   initToolbar();
-  setViewMode(taiga::session.animeListViewMode());
+  setViewMode(session.animeListViewMode());
 
   connect(sortMenu_, &QMenu::aboutToShow, this, &ListWidget::initSortMenu);
   connect(viewMenu_, &QMenu::aboutToShow, this, &ListWidget::initViewMenu);
@@ -103,11 +103,11 @@ void ListWidget::setViewMode(ListViewMode mode) {
 }
 
 void ListWidget::saveState() {
-  taiga::session.setAnimeListSortColumn(proxyModel_->sortColumn());
-  taiga::session.setAnimeListSortOrder(proxyModel_->sortOrder());
-  taiga::session.setAnimeListSecondarySortColumn(proxyModel_->secondarySortColumn());
-  taiga::session.setAnimeListSecondarySortOrder(proxyModel_->secondarySortOrder());
-  taiga::session.setAnimeListViewMode(viewMode_);
+  session.setAnimeListSortColumn(proxyModel_->sortColumn());
+  session.setAnimeListSortOrder(proxyModel_->sortOrder());
+  session.setAnimeListSecondarySortColumn(proxyModel_->secondarySortColumn());
+  session.setAnimeListSecondarySortOrder(proxyModel_->secondarySortOrder());
+  session.setAnimeListViewMode(viewMode_);
 }
 
 void ListWidget::initToolbar() {

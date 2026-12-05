@@ -113,8 +113,6 @@ target_sources(taiga PRIVATE
 	taiga/network.hpp
 	taiga/path.cpp
 	taiga/path.hpp
-	taiga/session.cpp
-	taiga/session.hpp
 	taiga/version.cpp
 	taiga/version.hpp
 

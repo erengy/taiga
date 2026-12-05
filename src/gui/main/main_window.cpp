@@ -46,6 +46,7 @@
 #include "gui/search/search_widget.hpp"
 #include "gui/settings/settings_dialog.hpp"
 #include "gui/utils/format.hpp"
+#include "gui/utils/session.hpp"
 #include "gui/utils/theme.hpp"
 #include "gui/utils/tray_icon.hpp"
 #include "gui/utils/widgets.hpp"
@@ -60,7 +61,6 @@
 #include "sync/service.hpp"
 #include "taiga/accounts.hpp"
 #include "taiga/application.hpp"
-#include "taiga/session.hpp"
 #include "track/media.hpp"
 #include "track/update_session.hpp"
 #include "ui_main_window.h"
@@ -80,7 +80,7 @@ MainWindow::MainWindow() : ui_(new Ui::MainWindow) {
   enableMicaBackground(this);
 #endif
 
-  if (const auto geometry = taiga::session.mainWindowGeometry(); !geometry.isEmpty()) {
+  if (const auto geometry = session.mainWindowGeometry(); !geometry.isEmpty()) {
     restoreGeometry(geometry);
     centerWidgetToScreen(this);
   }
@@ -451,7 +451,7 @@ void MainWindow::initTrayIcon() {
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
-  taiga::session.setMainWindowGeometry(saveGeometry());
+  session.setMainWindowGeometry(saveGeometry());
   if (listWidget_) listWidget_->saveState();
   if (searchWidget_) searchWidget_->saveState();
 
@@ -460,8 +460,8 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     if (settings::get()->appCloseToTray() && canHideToTray()) {
       hide();
       event->ignore();
-      if (!taiga::session.mainWindowTrayNoticeShown()) {
-        taiga::session.setMainWindowTrayNoticeShown(true);
+      if (!session.mainWindowTrayNoticeShown()) {
+        session.setMainWindowTrayNoticeShown(true);
         trayIcon_->showMessage(tr("Taiga is still running"),
                                tr("Taiga keeps detecting what you watch in the background. "
                                   "To quit, use Exit from the tray menu."));

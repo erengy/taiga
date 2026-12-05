@@ -111,6 +111,8 @@ target_sources(taiga-gui PRIVATE
 	utils/painters.hpp
 	utils/rating.cpp
 	utils/rating.hpp
+	utils/session.cpp
+	utils/session.hpp
 	utils/svg_icon_engine.cpp
 	utils/svg_icon_engine.hpp
 	utils/theme.cpp

@@ -30,6 +30,7 @@
 #include "gui/models/anime_list_model.hpp"
 #include "gui/models/anime_list_proxy_model.hpp"
 #include "gui/utils/format.hpp"
+#include "gui/utils/session.hpp"
 #include "gui/utils/theme.hpp"
 #include "media/anime.hpp"
 #include "media/anime_season.hpp"
@@ -38,7 +39,6 @@
 #include "sync/kitsu/kitsu.hpp"
 #include "sync/myanimelist/myanimelist.hpp"
 #include "sync/service.hpp"
-#include "taiga/session.hpp"
 
 namespace {
 
@@ -71,10 +71,10 @@ SearchWidget::SearchWidget(QWidget* parent)
       sortMenu_(new QMenu(this)),
       viewMenu_(new QMenu(this)),
       moreMenu_(new QMenu(this)) {
-  proxyModel_->setSecondarySort(taiga::session.searchListSecondarySortColumn(),
-                                taiga::session.searchListSecondarySortOrder());
-  proxyModel_->sort(taiga::session.searchListSortColumn(), taiga::session.searchListSortOrder());
-  proxyModel_->setFilters(taiga::session.searchListFilters());
+  proxyModel_->setSecondarySort(session.searchListSecondarySortColumn(),
+                                session.searchListSecondarySortOrder());
+  proxyModel_->sort(session.searchListSortColumn(), session.searchListSortOrder());
+  proxyModel_->setFilters(session.searchListFilters());
   proxyModel_->setNsfwHidden(settings::get()->appHideNsfw());
 
   connect(settings::get(), &settings::Settings::changed, this, [this](const QSet<QString>& keys) {
@@ -209,7 +209,7 @@ SearchWidget::SearchWidget(QWidget* parent)
   connect(moreMenu_, &QMenu::aboutToShow, this, &SearchWidget::initMoreMenu);
 
   // List
-  setViewMode(taiga::session.searchListViewMode());
+  setViewMode(session.searchListViewMode());
 
   // Search
   connect(mainWindow()->searchBox(), &QLineEdit::returnPressed, this,
@@ -230,12 +230,12 @@ SearchWidget::SearchWidget(QWidget* parent)
 }
 
 void SearchWidget::saveState() {
-  taiga::session.setSearchListFilters(proxyModel_->filters());
-  taiga::session.setSearchListSortColumn(proxyModel_->sortColumn());
-  taiga::session.setSearchListSortOrder(proxyModel_->sortOrder());
-  taiga::session.setSearchListSecondarySortColumn(proxyModel_->secondarySortColumn());
-  taiga::session.setSearchListSecondarySortOrder(proxyModel_->secondarySortOrder());
-  taiga::session.setSearchListViewMode(viewMode_);
+  session.setSearchListFilters(proxyModel_->filters());
+  session.setSearchListSortColumn(proxyModel_->sortColumn());
+  session.setSearchListSortOrder(proxyModel_->sortOrder());
+  session.setSearchListSecondarySortColumn(proxyModel_->secondarySortColumn());
+  session.setSearchListSecondarySortOrder(proxyModel_->secondarySortOrder());
+  session.setSearchListViewMode(viewMode_);
 }
 
 void SearchWidget::initSortMenu() {

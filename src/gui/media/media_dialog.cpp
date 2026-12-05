@@ -30,6 +30,7 @@
 #include "gui/utils/format.hpp"
 #include "gui/utils/image_provider.hpp"
 #include "gui/utils/rating.hpp"
+#include "gui/utils/session.hpp"
 #include "gui/utils/theme.hpp"
 #include "gui/utils/widgets.hpp"
 #include "media/anime_db.hpp"
@@ -37,7 +38,6 @@
 #include "media/anime_season.hpp"
 #include "media/anime_utils.hpp"
 #include "sync/service.hpp"
-#include "taiga/session.hpp"
 #include "ui_media_dialog.h"
 
 #ifdef Q_OS_WINDOWS
@@ -53,14 +53,14 @@ MediaDialog::MediaDialog(QWidget* parent) : QDialog(parent), ui_(new Ui::MediaDi
   enableMicaBackground(this);
 #endif
 
-  if (const auto geometry = taiga::session.mediaDialogGeometry(); !geometry.isEmpty()) {
+  if (const auto geometry = session.mediaDialogGeometry(); !geometry.isEmpty()) {
     restoreGeometry(geometry);
     centerWidgetToScreen(this);
   }
 
   ui_->splitter->setSizes(
       {ui_->posterWidget->minimumWidth(), ui_->posterWidget->minimumWidth() * 4});
-  if (const auto state = taiga::session.mediaDialogSplitterState(); !state.isEmpty()) {
+  if (const auto state = session.mediaDialogSplitterState(); !state.isEmpty()) {
     ui_->splitter->restoreState(state);
   }
 
@@ -165,8 +165,8 @@ MediaDialog::MediaDialog(QWidget* parent) : QDialog(parent), ui_(new Ui::MediaDi
 }
 
 void MediaDialog::closeEvent(QCloseEvent* event) {
-  taiga::session.setMediaDialogGeometry(saveGeometry());
-  taiga::session.setMediaDialogSplitterState(ui_->splitter->saveState());
+  session.setMediaDialogGeometry(saveGeometry());
+  session.setMediaDialogSplitterState(ui_->splitter->saveState());
   event->accept();
 }
 

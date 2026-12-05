@@ -29,10 +29,10 @@
 #include "media/anime_season.hpp"
 #include "taiga/path.hpp"
 
-namespace taiga {
+namespace gui {
 
 QString Session::fileName() const {
-  return u"%1/session.json"_s.arg(getDataPath());
+  return u"%1/session.json"_s.arg(taiga::getDataPath());
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -199,4 +199,4 @@ void Session::setSearchListViewMode(const gui::ListViewMode mode) const {
   setValue("searchList.viewMode", static_cast<int>(mode));
 }
 
-}  // namespace taiga
+}  // namespace gui
