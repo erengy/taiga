@@ -27,6 +27,7 @@
 #include <ranges>
 
 #include "base/file.hpp"
+#include "gui/utils/format.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_utils.hpp"
 #include "taiga/settings.hpp"
@@ -151,7 +152,7 @@ QString LibraryModel::getTitle(const QString& path) const {
 
   if (parsed_[path].id) {
     const auto item = anime::db()->item(parsed_[path].id);
-    if (item) return QString::fromStdString(anime::preferredTitle(*item));
+    if (item) return QString::fromStdString(preferredTitle(*item));
   }
 
   return parsed_[path].title;

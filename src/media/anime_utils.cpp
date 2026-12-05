@@ -25,7 +25,6 @@
 #include "base/chrono.hpp"
 #include "media/anime.hpp"
 #include "media/anime_db.hpp"
-#include "taiga/settings.hpp"
 
 namespace {
 
@@ -174,12 +173,12 @@ bool isStale(const Details& item) {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-std::string preferredTitle(const Details& item) {
+std::string preferredTitle(const Details& item, const TitleLanguage language) {
   if (const auto* settings = db()->settings(item.id); settings && !settings->displayTitle.empty()) {
     return settings->displayTitle;
   }
 
-  switch (taiga::settings()->appTitleLanguage()) {
+  switch (language) {
     default:
     case TitleLanguage::Romaji:
       return item.titles.romaji;

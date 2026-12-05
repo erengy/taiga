@@ -107,18 +107,20 @@ void apply(const QSet<QString>* keys) {
     });
   }
 
-  if (affects({Key::kSharingEnabled, Key::kDiscordEnabled})) {
+  if (affects({Key::kAppTitleLanguage, Key::kSharingEnabled, Key::kDiscordEnabled})) {
     share::discord::presence()->setOptions({
         .enabled = settings.sharingEnabled() && settings.discordEnabled(),
+        .titleLanguage = settings.appTitleLanguage(),
     });
   }
 
-  if (affects(
-          {Key::kSharingEnabled, Key::kWebhookEnabled, Key::kWebhookHeaders, Key::kWebhookUrl})) {
+  if (affects({Key::kAppTitleLanguage, Key::kSharingEnabled, Key::kWebhookEnabled,
+               Key::kWebhookHeaders, Key::kWebhookUrl})) {
     share::http::webhook()->setOptions({
         .enabled = settings.sharingEnabled() && settings.webhookEnabled(),
         .url = settings.webhookUrl(),
         .headers = settings.webhookHeaders(),
+        .titleLanguage = settings.appTitleLanguage(),
     });
   }
 }

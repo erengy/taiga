@@ -42,6 +42,7 @@ public:
     bool enabled = false;
     std::string url;
     std::vector<std::string> headers;  // in "Name: value" format
+    anime::TitleLanguage titleLanguage = anime::TitleLanguage::Romaji;
   };
 
   Webhook(QObject* parent);

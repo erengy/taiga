@@ -20,6 +20,7 @@
 
 #include "base/string.hpp"
 #include "gui/models/history_model.hpp"
+#include "gui/utils/format.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_history.hpp"
 #include "media/anime_utils.hpp"
@@ -46,8 +47,8 @@ bool HistoryProxyModel::lessThan(const QModelIndex& lhs, const QModelIndex& rhs)
     case HistoryModel::ColumnTitle: {
       const auto lhsAnime = anime::db()->item(lhsItem->animeId);
       const auto rhsAnime = anime::db()->item(rhsItem->animeId);
-      const auto lhsTitle = lhsAnime ? anime::preferredTitle(*lhsAnime) : std::string{};
-      const auto rhsTitle = rhsAnime ? anime::preferredTitle(*rhsAnime) : std::string{};
+      const auto lhsTitle = lhsAnime ? preferredTitle(*lhsAnime) : std::string{};
+      const auto rhsTitle = rhsAnime ? preferredTitle(*rhsAnime) : std::string{};
       return compareStrings(lhsTitle, rhsTitle, Qt::CaseInsensitive) < 0;
     }
 

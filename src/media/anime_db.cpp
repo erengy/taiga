@@ -184,7 +184,7 @@ void Database::updateSettings(const Settings& settings) {
 
 void Database::deleteItem(const int id) {
   const auto* existing = item(id);
-  const auto title = existing ? QString::fromStdString(preferredTitle(*existing)) : QString();
+  const auto deleted = existing ? *existing : Anime{.id = id};
 
   if (!db_.open()) return;
 
@@ -197,7 +197,7 @@ void Database::deleteItem(const int id) {
 
   items_.remove(id);
 
-  emit itemDeleted(id, title);
+  emit itemDeleted(id, deleted);
 }
 
 void Database::deleteEntry(const int animeId) {

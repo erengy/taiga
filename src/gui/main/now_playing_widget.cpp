@@ -320,7 +320,7 @@ void NowPlayingWidget::refresh() {
   }
 
   const auto title =
-      anime_ ? anime::preferredTitle(*anime_) : episode_->element(anitomy::ElementKind::Title);
+      anime_ ? preferredTitle(*anime_) : episode_->element(anitomy::ElementKind::Title);
   const auto episodeNumber =
       formatEpisodeNumbers(episode_->elements(anitomy::ElementKind::Episode));
   const auto episodeCount = formatNumber(anime_ ? anime_->episodeCount : 0, "?");

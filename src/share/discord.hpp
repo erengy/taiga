@@ -21,6 +21,7 @@
 #include <QObject>
 #include <optional>
 
+#include "media/anime.hpp"
 #include "share/discord_rpc.hpp"
 #include "track/episode.hpp"
 
@@ -36,6 +37,7 @@ class Presence final : public QObject {
 public:
   struct Options {
     bool enabled = false;
+    anime::TitleLanguage titleLanguage = anime::TitleLanguage::Romaji;
   };
 
   Presence(QObject* parent);
@@ -61,6 +63,7 @@ Presence* presence();
 
 // Activity for the episode being watched, or nothing if it should not be shared (unknown or
 // private anime). `startTime` (seconds since epoch) is shown as elapsed time.
-std::optional<Activity> buildActivity(const track::Episode& episode, qint64 startTime);
+std::optional<Activity> buildActivity(const track::Episode& episode, qint64 startTime,
+                                      anime::TitleLanguage titleLanguage);
 
 }  // namespace share::discord

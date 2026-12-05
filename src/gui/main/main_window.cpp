@@ -328,7 +328,7 @@ void MainWindow::initStatusbar() {
     const auto entry = anime::db()->entry(animeId);
     if (!item || !entry) return;
 
-    const auto title = anime::preferredTitle(*item);
+    const auto title = preferredTitle(*item);
 
     QString text;
     if (entry->pendingDelete) {
@@ -351,21 +351,21 @@ void MainWindow::initStatusbar() {
 
     statusBarController_->showMessage({
         .source = StatusBarController::Source::Sync,
-        .text = tr("%1 is queued for update.").arg(anime::preferredTitle(*item)),
+        .text = tr("%1 is queued for update.").arg(preferredTitle(*item)),
         .spin = false,
     });
   });
 
-  connect(anime::db(), &anime::Database::itemDeleted, this,
-          [this](const int, const QString& title) {
-            if (title.isEmpty()) return;
+  connect(anime::db(), &anime::Database::itemDeleted, this, [this](const int, const Anime& item) {
+    const auto title = preferredTitle(item);
+    if (title.empty()) return;
 
-            statusBarController_->showMessage({
-                .source = StatusBarController::Source::Sync,
-                .text = tr("Anime removed from database: %1").arg(title),
-                .spin = false,
-            });
-          });
+    statusBarController_->showMessage({
+        .source = StatusBarController::Source::Sync,
+        .text = tr("Anime removed from database: %1").arg(title),
+        .spin = false,
+    });
+  });
 }
 
 void MainWindow::initToolbar() {
@@ -434,7 +434,7 @@ void MainWindow::initTrayIcon() {
 
             trayIcon_->showMessage(tr("Confirm list update"),
                                    tr("%1: episode %2 is ahead of your progress (%3).")
-                                       .arg(QString::fromStdString(anime::preferredTitle(*item)))
+                                       .arg(QString::fromStdString(preferredTitle(*item)))
                                        .arg(state.episode)
                                        .arg(state.previousEpisode));
           });

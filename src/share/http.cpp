@@ -147,7 +147,8 @@ void Webhook::send(const Event& event) const {
   QNetworkRequest request{*url};
   request.setHeaders(requestHeaders(options_.headers));
 
-  const auto data = QJsonDocument{toJson(event)}.toJson(QJsonDocument::Compact);
+  const auto data =
+      QJsonDocument{toJson(event, options_.titleLanguage)}.toJson(QJsonDocument::Compact);
   auto* reply = taiga::network()->post(request, data);
 
   connect(reply, &QNetworkReply::finished, reply, [reply]() {

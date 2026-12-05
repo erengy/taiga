@@ -55,7 +55,7 @@ public:
 signals:
   void itemUpdated(const int id);
   void entryUpdated(const int id);
-  void itemDeleted(const int id, const QString& title);
+  void itemDeleted(const int id, const Anime& item);
   void entryDeleted(const int id);
 
 private:

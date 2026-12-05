@@ -108,7 +108,7 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
     case Qt::DisplayRole:
       switch (index.column()) {
         case ColumnTitle:
-          return QString::fromStdString(anime::preferredTitle(*anime));
+          return QString::fromStdString(preferredTitle(*anime));
         case ColumnDuration:
           return formatEpisodeLength(anime->episodeLength);
         case ColumnRewatches:
@@ -141,7 +141,7 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
     case Qt::ToolTipRole:
       switch (index.column()) {
         case ColumnTitle:
-          return QString::fromStdString(anime::preferredTitle(*anime));
+          return QString::fromStdString(preferredTitle(*anime));
         case ColumnSeason:
           return formatFuzzyDate(anime->dateStarted);
         case ColumnLastUpdated:

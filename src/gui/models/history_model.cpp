@@ -58,7 +58,7 @@ QVariant HistoryModel::data(const QModelIndex& index, int role) const {
       const auto item = anime::db()->item(historyItem.animeId);
       switch (index.column()) {
         case ColumnTitle:
-          if (item) return QString::fromStdString(anime::preferredTitle(*item));
+          if (item) return QString::fromStdString(preferredTitle(*item));
           return {};
         case ColumnDetails:
           return tr("Episode: %1").arg(historyItem.episode);

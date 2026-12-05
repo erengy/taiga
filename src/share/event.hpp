@@ -61,6 +61,6 @@ const Anime* shareableAnime(const int animeId);
 // - `anime.id` belongs to `service`.
 // - `entry.score` ranges from 1 to 100.
 // - Optional fields are omitted when unknown.
-QJsonObject toJson(const Event& event);
+QJsonObject toJson(const Event& event, const anime::TitleLanguage titleLanguage);
 
 }  // namespace share

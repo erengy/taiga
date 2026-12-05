@@ -22,6 +22,7 @@
 
 #include "base/string.hpp"
 #include "gui/models/anime_list_model.hpp"
+#include "gui/utils/format.hpp"
 #include "media/anime.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_list_utils.hpp"
@@ -225,7 +226,7 @@ std::partial_ordering AnimeListProxyModel::compare(const QModelIndex& lhs, const
 
   switch (column) {
     case AnimeListModel::ColumnTitle:
-      return compareStrings(anime::preferredTitle(*lhsAnime), anime::preferredTitle(*rhsAnime),
+      return compareStrings(preferredTitle(*lhsAnime), preferredTitle(*rhsAnime),
                             Qt::CaseInsensitive) <=> 0;
 
     case AnimeListModel::ColumnDuration:

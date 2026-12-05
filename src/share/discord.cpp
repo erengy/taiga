@@ -73,10 +73,12 @@ void Presence::init() {
 }
 
 void Presence::setOptions(const Options& options) {
+  const bool titleChanged = options.titleLanguage != options_.titleLanguage;
   options_ = options;
 
   if (options_.enabled) {
     activityManager_->open();
+    if (titleChanged && episode_) updateTimer_->start();
   } else {
     activityManager_->close();
   }
@@ -98,7 +100,8 @@ void Presence::onEpisodeChanged(const std::optional<track::Episode>& episode) {
 }
 
 void Presence::update() {
-  if (const auto activity = episode_ ? buildActivity(*episode_, startTime_) : std::nullopt) {
+  if (const auto activity =
+          episode_ ? buildActivity(*episode_, startTime_, options_.titleLanguage) : std::nullopt) {
     activityManager_->setActivity(*activity);
   } else {
     activityManager_->clearActivity();
@@ -110,12 +113,13 @@ Presence* presence() {
   return instance;
 }
 
-std::optional<Activity> buildActivity(const track::Episode& episode, const qint64 startTime) {
+std::optional<Activity> buildActivity(const track::Episode& episode, const qint64 startTime,
+                                      const anime::TitleLanguage titleLanguage) {
   const auto* item = shareableAnime(episode.animeId());
   if (!item) return std::nullopt;
 
   const auto serviceId = sync::currentServiceId();
-  const auto title = QString::fromStdString(anime::preferredTitle(*item));
+  const auto title = QString::fromStdString(anime::preferredTitle(*item, titleLanguage));
   const auto imageUrl = QString::fromStdString(item->imageUrl);
   const auto pageUrl = sync::animePageUrl(item->id);
 

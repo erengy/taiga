@@ -212,7 +212,7 @@ void MediaDialog::setAnime(const Anime& anime) {
 }
 
 void MediaDialog::initTitles() {
-  const auto mainTitle = QString::fromStdString(anime::preferredTitle(anime_));
+  const auto mainTitle = QString::fromStdString(preferredTitle(anime_));
   setWindowTitle(mainTitle);
   ui_->titleLabel->setText(mainTitle);
 
@@ -384,7 +384,7 @@ void MediaDialog::initSettings() {
 
   ui_->comboDisplayTitle->setCurrentText(QString::fromStdString(settings_.displayTitle));
   ui_->comboDisplayTitle->lineEdit()->setPlaceholderText(
-      QString::fromStdString(anime::preferredTitle(anime_)));
+      QString::fromStdString(preferredTitle(anime_)));
 
   QStringList synonyms;
   for (const auto& synonym : settings_.synonyms) {
