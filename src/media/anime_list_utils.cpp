@@ -25,7 +25,6 @@
 #include "media/anime_db.hpp"
 #include "media/anime_history.hpp"
 #include "media/anime_list.hpp"
-#include "sync/queue.hpp"
 
 namespace anime::list {
 
@@ -64,46 +63,6 @@ Entry entryWithEpisodeWatched(const Details& item, const Entry* entry, const int
   }
 
   return updated;
-}
-
-void save(Entry entry) {
-  const auto previous = db()->entry(entry.animeId);
-  const Entry baseline = previous ? *previous : Entry{.animeId = entry.animeId};
-
-  Fields dirty;
-  if (baseline.watchedEpisodes != entry.watchedEpisodes) dirty |= Field::Episode;
-  if (baseline.score != entry.score) dirty |= Field::Score;
-  if (baseline.status != entry.status) dirty |= Field::Status;
-  if (baseline.rewatching != entry.rewatching) dirty |= Field::Rewatching;
-  if (baseline.rewatchedTimes != entry.rewatchedTimes) dirty |= Field::RewatchedTimes;
-  if (baseline.dateStarted != entry.dateStarted) dirty |= Field::DateStarted;
-  if (baseline.dateCompleted != entry.dateCompleted) dirty |= Field::DateCompleted;
-  if (baseline.notes != entry.notes) dirty |= Field::Notes;
-
-  if (!dirty) return;
-
-  entry.pendingDelete = false;
-  entry.lastUpdated = std::time(nullptr);
-  db()->updateEntry(entry);
-
-  if ((dirty & Field::Episode) && entry.watchedEpisodes > 0) {
-    history()->add(entry.animeId, entry.watchedEpisodes, entry.lastUpdated);
-  }
-
-  sync::queue()->push(entry.animeId, dirty);
-}
-
-void remove(const int animeId) {
-  const auto entry = db()->entry(animeId);
-  if (!entry) return;
-
-  auto updated = *entry;
-  updated.pendingDelete = true;
-  updated.lastUpdated = std::time(nullptr);
-
-  db()->updateEntry(updated);
-
-  sync::queue()->pushDelete(animeId);
 }
 
 }  // namespace anime::list

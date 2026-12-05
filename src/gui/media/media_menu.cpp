@@ -46,6 +46,7 @@
 #include "media/anime_list_utils.hpp"
 #include "media/anime_utils.hpp"
 #include "settings/settings.hpp"
+#include "sync/list_updates.hpp"
 #include "sync/service.hpp"
 #include "track/media.hpp"
 #include "track/play.hpp"
@@ -105,7 +106,7 @@ bool MediaMenu::canMatchNowPlaying() const {
 void MediaMenu::addToList(const anime::list::Status status) const {
   for (const auto& item : items_) {
     if (getEntry(item.id)) continue;
-    anime::list::save(ListEntry{.animeId = item.id, .status = status});
+    sync::saveEntry(ListEntry{.animeId = item.id, .status = status});
   }
 }
 
@@ -114,7 +115,7 @@ void MediaMenu::clearDateCompleted() const {
     const auto* entry = getEntry(item.id);
     auto updated = entry ? *entry : ListEntry{.animeId = item.id};
     updated.dateCompleted = FuzzyDate{};
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
@@ -123,7 +124,7 @@ void MediaMenu::clearDateStarted() const {
     const auto* entry = getEntry(item.id);
     auto updated = entry ? *entry : ListEntry{.animeId = item.id};
     updated.dateStarted = FuzzyDate{};
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
@@ -163,7 +164,7 @@ void MediaMenu::editEpisode() const {
     const auto* entry = getEntry(item.id);
     auto updated = entry ? *entry : ListEntry{.animeId = item.id};
     updated.watchedEpisodes = value;
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
@@ -177,7 +178,7 @@ void MediaMenu::editNotes() const {
     const auto* entry = getEntry(item.id);
     auto updated = entry ? *entry : ListEntry{.animeId = item.id};
     updated.notes = notes.toStdString();
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
@@ -186,7 +187,7 @@ void MediaMenu::editScore(const int value) const {
     const auto* entry = getEntry(item.id);
     auto updated = entry ? *entry : ListEntry{.animeId = item.id};
     updated.score = value;
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
@@ -195,7 +196,7 @@ void MediaMenu::editStatus(const anime::list::Status status) const {
     const auto* entry = getEntry(item.id);
     auto updated = entry ? *entry : ListEntry{.animeId = item.id};
     updated.status = status;
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
@@ -289,7 +290,7 @@ void MediaMenu::removeFromList() const {
               tr("Do you want to remove selected items from your list?"),
               u"<ul>%1</ul>"_s.arg(titles.join("")), tr("Remove"))) {
     for (const auto& item : items_) {
-      anime::list::remove(item.id);
+      sync::removeEntry(item.id);
     }
   }
 }
@@ -397,7 +398,7 @@ void MediaMenu::setDateCompletedToAiringEnd() const {
     if (entry && entry->dateCompleted) continue;
     auto updated = entry ? *entry : ListEntry{.animeId = item.id};
     updated.dateCompleted = item.dateFinished;
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
@@ -409,7 +410,7 @@ void MediaMenu::setDateCompletedToLastUpdated() const {
         std::chrono::system_clock::from_time_t(entry->lastUpdated));
     auto updated = *entry;
     updated.dateCompleted = FuzzyDate{date};
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
@@ -420,7 +421,7 @@ void MediaMenu::setDateStartedToAiringStart() const {
     if (entry && entry->dateStarted) continue;
     auto updated = entry ? *entry : ListEntry{.animeId = item.id};
     updated.dateStarted = item.dateStarted;
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
@@ -432,7 +433,7 @@ void MediaMenu::startNewRewatch() const {
   updated.status = anime::list::Status::Watching;
   updated.rewatching = true;
   updated.watchedEpisodes = 0;
-  anime::list::save(updated);
+  sync::saveEntry(updated);
 
   playEpisode(1);
 }

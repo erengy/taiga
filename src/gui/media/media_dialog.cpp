@@ -37,6 +37,7 @@
 #include "media/anime_list_utils.hpp"
 #include "media/anime_season.hpp"
 #include "media/anime_utils.hpp"
+#include "sync/list_updates.hpp"
 #include "sync/service.hpp"
 #include "ui_media_dialog.h"
 
@@ -434,7 +435,7 @@ void MediaDialog::accept() {
                                 : FuzzyDate{};
     entry_->notes = ui_->plainTextEditNotes->toPlainText().toStdString();
 
-    anime::list::save(*entry_);
+    sync::saveEntry(*entry_);
   }
 
   settings_.displayTitle = ui_->comboDisplayTitle->currentText().trimmed().toStdString();

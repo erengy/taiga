@@ -33,6 +33,7 @@
 #include "media/anime_season.hpp"
 #include "media/anime_utils.hpp"
 #include "settings/settings.hpp"
+#include "sync/list_updates.hpp"
 
 namespace gui {
 
@@ -226,7 +227,7 @@ bool AnimeListModel::setData(const QModelIndex& index, const QVariant& value, in
       if (const auto entry = anime::db()->entry(id)) {
         auto updated = *entry;
         updated.score = value.toInt();
-        anime::list::save(updated);
+        sync::saveEntry(updated);
       }
       return true;
     }

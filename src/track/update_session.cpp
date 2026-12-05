@@ -25,6 +25,7 @@
 #include "media/anime.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_list_utils.hpp"
+#include "sync/list_updates.hpp"
 #include "track/media.hpp"
 #include "track/scanner.hpp"
 #include "track/update_decision.hpp"
@@ -216,7 +217,7 @@ void UpdateSession::commit(const Anime& item) {
   const int previous = anime::list::isInList(entry) ? entry->watchedEpisodes : 0;
 
   qDebug() << "Updating list:" << item.id << "episode" << *number;
-  anime::list::save(anime::list::entryWithEpisodeWatched(item, entry, *number));
+  sync::saveEntry(anime::list::entryWithEpisodeWatched(item, entry, *number));
 
   committed_ = true;
   timer_->stop();

@@ -31,6 +31,7 @@
 #include "media/anime_list.hpp"
 #include "media/anime_list_utils.hpp"
 #include "settings/settings.hpp"
+#include "sync/list_updates.hpp"
 #include "taiga/accounts.hpp"
 #include "taiga/path.hpp"
 #include "track/update_trigger.hpp"
@@ -116,7 +117,7 @@ void migrateHistoryFromV1() {
 void migrateQueueFromV1() {
   for (const auto& item : compat::v1::readQueue(userPath("history.xml"))) {
     if (item.deleteEntry) {
-      anime::list::remove(item.animeId);
+      sync::removeEntry(item.animeId);
       continue;
     }
 
@@ -132,7 +133,7 @@ void migrateQueueFromV1() {
     if (item.dateStarted) entry.dateStarted = *item.dateStarted;
     if (item.dateCompleted) entry.dateCompleted = *item.dateCompleted;
 
-    anime::list::save(entry);
+    sync::saveEntry(entry);
   }
 }
 

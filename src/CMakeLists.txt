@@ -101,6 +101,8 @@ target_sources(taiga PRIVATE
 	sync/myanimelist/myanimelist_ratings.hpp
 	sync/myanimelist/myanimelist_utils.cpp
 	sync/myanimelist/myanimelist_utils.hpp
+	sync/list_updates.cpp
+	sync/list_updates.hpp
 	sync/queue.cpp
 	sync/queue.hpp
 	sync/service.cpp
