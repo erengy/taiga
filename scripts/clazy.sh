@@ -6,8 +6,8 @@
 # clazy-standalone is looked up on PATH, then in the Qt Creator that ships with
 # the Qt install QTDIR points into (<qt-root>/<version>/<compiler> ->
 # <qt-root>/Tools/QtCreator). If it isn't found, the script warns and exits
-# successfully, since clazy is optional. Uses build/compile_commands.json.
-# Exits with 1 if clazy reports anything.
+# successfully, since clazy is optional. Runs on files in parallel and uses
+# build/compile_commands.json. Exits with 1 if clazy reports anything.
 
 set -u
 
@@ -61,17 +61,20 @@ fi
 # Keep Git Bash (MSYS) from rewriting other arguments that look like paths
 export MSYS_NO_PATHCONV=1
 
-# clazy exits with 0 even when it reports warnings, so look for them in its output
-output=$(mktemp)
-status=$(mktemp)
-trap 'rm -f "$output" "$status"' EXIT
-{
-  "$clazy" -p "$root/build" "-checks=$checks" \
-    '-header-filter=.*[/\\]src[/\\](base|compat|gui|media|share|sync|taiga|track)[/\\].*' \
-    -extra-arg=-Wno-unused-command-line-argument "$@" 2>&1
-  echo $? >"$status"
-} | tee "$output"
+export CLAZY="$clazy"
+export CLAZY_DB="$root/build"
+export CLAZY_CHECKS="$checks"
+export CLAZY_HEADER_FILTER='.*[/\\]src[/\\](base|compat|gui|media|share|sync|taiga|track)[/\\].*'
 
-if [ "$(cat "$status")" -ne 0 ] || grep -Eq ': (warning|error):' "$output"; then
-  exit 1
-fi
+# One file per job. Each job prints its file and findings together, so parallel
+# output doesn't interleave. clazy exits with 0 even when it reports warnings,
+# so look for them in its output.
+printf '%s\n' "$@" | xargs -d '\n' -n 1 -P "$(nproc)" sh -c '
+  output=$("$CLAZY" -p "$CLAZY_DB" "-checks=$CLAZY_CHECKS" "-header-filter=$CLAZY_HEADER_FILTER" \
+    -extra-arg=-Wno-unused-command-line-argument "$1" 2>&1)
+  status=$?
+  if [ -n "$output" ]; then printf "%s\n%s\n" "$1" "$output"; else printf "%s\n" "$1"; fi
+  [ $status -eq 0 ] || exit 1
+  printf "%s\n" "$output" | grep -Eq ": (warning|error):" && exit 1
+  exit 0
+' sh || exit 1

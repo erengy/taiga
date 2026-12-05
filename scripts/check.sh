@@ -11,9 +11,10 @@
 #    (or, for a header without one, one .cpp file that includes it).
 # 4. clazy on the same .cpp files (via clazy.sh, skipped if not installed).
 #
-# Uses build/compile_commands.json, which every build copies there from its
-# preset's build directory, so build the project first. Exits with 1 if a
-# header is missing or clang-tidy or clazy report anything.
+# clang-tidy and clazy run on files in parallel. They use
+# build/compile_commands.json, which every build copies there from its preset's
+# build directory, so build the project first. Exits with 1 if a header is
+# missing or clang-tidy or clazy report anything.
 
 set -u
 
@@ -131,14 +132,26 @@ clang-format -i $files || failed=1
 if [ -n "$sources" ]; then
   count=$(printf '%s\n' "$sources" | wc -l | tr -d ' ')
 
+  # Run clazy alongside clang-tidy, so the slowest file of each doesn't add up,
+  # and print its output after clang-tidy's
+  clazy_output=$(mktemp)
+  trap 'rm -f "$clazy_output"' EXIT
+  sh "$root/scripts/clazy.sh" $sources >"$clazy_output" 2>&1 &
+  clazy_pid=$!
+
   echo "== clang-tidy ($count files)"
-  for source in $sources; do
-    echo "$source"
-    clang-tidy -p build --quiet --warnings-as-errors='*' "$source" || failed=1
-  done
+  # One file per job. Each job prints its file and findings together, so
+  # parallel output doesn't interleave.
+  printf '%s\n' "$sources" | xargs -d '\n' -n 1 -P "$(nproc)" sh -c '
+    output=$(clang-tidy -p build --quiet --warnings-as-errors="*" "$1" 2>&1)
+    status=$?
+    if [ -n "$output" ]; then printf "%s\n%s\n" "$1" "$output"; else printf "%s\n" "$1"; fi
+    exit $status
+  ' sh || failed=1
 
   echo "== clazy ($count files)"
-  sh "$root/scripts/clazy.sh" $sources || failed=1
+  wait "$clazy_pid" || failed=1
+  cat "$clazy_output"
 fi
 
 if [ "$failed" -ne 0 ]; then
