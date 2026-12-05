@@ -49,6 +49,7 @@ setup/           NSIS installer
 
 ## Code patterns
 
+- Each folder under `src/` except `app/` (the executable) is a static library defined in its own `CMakeLists.txt`. A library may only include headers from the folders whose libraries it links, so the folders form layers (see `src/CMakeLists.txt` for the order). `gui/` may also use `app/`. `check.sh` enforces this.
 - Only `app/` and `gui/` read `settings::get()`. Components with a lifetime take their options through `setOptions()`, which only `app/configure.cpp` calls, at startup and on `settings::Settings::changed` (emitted once per batch of keys). Free functions take parameters instead of reading global state. The one exception is `sync::currentServiceId()`, which is also set only by `app/`. To change a component's behavior elsewhere, change the setting. `check.sh` enforces this.
 
 ## Building

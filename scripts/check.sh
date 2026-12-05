@@ -8,16 +8,18 @@
 #    current year, and fails if a file has no header.
 # 2. Options: fails if code outside src/app/ calls setOptions() or
 #    sync::setCurrentServiceId(), since those come from the settings.
-# 3. clang-format -i on every file.
-# 4. clang-tidy on every .cpp file, plus each changed header's own .cpp file
+# 3. Layers: fails if a file in a library folder includes a header from a
+#    folder whose library isn't linked in that folder's CMakeLists.txt.
+# 4. clang-format -i on every file.
+# 5. clang-tidy on every .cpp file, plus each changed header's own .cpp file
 #    (or, for a header without one, one .cpp file that includes it).
-# 5. clazy on the same .cpp files (via clazy.sh, skipped if not installed).
+# 6. clazy on the same .cpp files (via clazy.sh, skipped if not installed).
 #
 # clang-tidy and clazy run on files in parallel. They use
 # build/compile_commands.json, which every build copies there from its preset's
 # build directory, so build the project first. Exits with 1 if a header is
-# missing, options are set outside src/app/, or clang-tidy or clazy report
-# anything.
+# missing, options are set outside src/app/, a layer is crossed, or clang-tidy
+# or clazy report anything.
 
 set -u
 
@@ -137,6 +139,36 @@ for file in $files; do
   for line in $(grep -nE '(setOptions|setCurrentServiceId)\(' "$file" |
                 grep -vE 'void [A-Za-z_:]*(setOptions|setCurrentServiceId)\('); do
     echo "$file:${line%%:*}: only src/app/ sets options; change the setting instead"
+    failed=1
+  done
+done
+
+# Static libraries don't stop a library from using a higher one (everything is
+# linked into the executable), so check includes against each library's links.
+# gui/ and app/ are the top layer and may include anything.
+#
+# Prints the folders under src/ whose libraries src/<folder>/ links
+linked_folders() {
+  for target in $(sed -n '/^target_link_libraries(/,/^)/p' "src/$1/CMakeLists.txt" |
+                  grep -o 'taiga-[a-z-]*'); do
+    library=$(grep -rl --include=CMakeLists.txt "^add_library($target " src)
+    [ -n "$library" ] && basename "$(dirname "$library")"
+  done
+}
+
+echo "== layers ($count files)"
+for file in $files; do
+  folder=${file#src/}
+  folder=${folder%%/*}
+  case "$folder" in app | gui) continue ;; esac
+  [ -f "src/$folder/CMakeLists.txt" ] || continue
+  allowed=" $folder $(linked_folders "$folder" | tr '\n' ' ')"
+  for line in $(grep -nE '^#include "[a-z_]+/' "$file"); do
+    included=${line#*\"}
+    included=${included%%/*}
+    [ -d "src/$included" ] || continue
+    case "$allowed" in *" $included "*) continue ;; esac
+    echo "$file:${line%%:*}: includes $included/, which src/$folder/CMakeLists.txt doesn't link"
     failed=1
   done
 done
