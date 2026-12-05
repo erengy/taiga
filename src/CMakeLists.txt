@@ -126,6 +126,8 @@ target_sources(taiga PRIVATE
 	track/recognition.hpp
 	track/recognition_cache.cpp
 	track/recognition_cache.hpp
+	track/recognition_index.cpp
+	track/recognition_index.hpp
 	track/recognition_normalize.cpp
 	track/recognition_normalize.hpp
 	track/recognition_path.cpp

@@ -19,10 +19,7 @@
 #include "recognition.hpp"
 
 #include <QFileInfo>
-#include <algorithm>
 #include <anitomy.hpp>
-#include <ranges>
-#include <vector>
 
 #include "base/string.hpp"
 #include "media/anime.hpp"
@@ -78,15 +75,7 @@ int identify(Episode& episode) {
   const auto title = episode.element(anitomy::ElementKind::Title);
   const auto normalizedTitle = normalize(title);
 
-  std::vector<Cache::Data::Match> matches;
-
-  if (const auto data = cache()->find(normalizedTitle)) {
-    matches.append_range(data->matches | std::views::values | std::ranges::to<std::vector>());
-  }
-
-  std::ranges::sort(matches, std::ranges::greater{}, &Cache::Data::Match::weight);
-
-  for (const auto& match : matches) {
+  for (const auto& match : cache()->find(normalizedTitle)) {
     const auto item = anime::db()->item(match.id);
     if (!item) continue;
 

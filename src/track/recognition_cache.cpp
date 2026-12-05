@@ -36,17 +36,15 @@ Cache::Cache(QObject* parent) : QObject{parent} {
 }
 
 bool Cache::empty() const {
-  return titles_.empty();
+  return index_.empty();
 }
 
-const std::optional<Cache::Data> Cache::find(const std::string& title) const {
-  const auto it = titles_.find(title);
-  if (it == titles_.end()) return std::nullopt;
-  return it->second;
+std::vector<TitleIndex::Match> Cache::find(const std::string& title) const {
+  return index_.find(title);
 }
 
 void Cache::clear() {
-  titles_.clear();
+  index_.clear();
 }
 
 void Cache::init() {
@@ -61,16 +59,7 @@ void Cache::add(const anime::Details& item) {
   const auto add = [this, &item](const std::string& title, const float weight = 1.0f) {
     const auto normalized = normalize(title);
     if (normalized.empty()) return;
-
-    auto& matches = titles_[normalized].matches;
-    const auto it = matches.find(item.id);
-
-    if (it != matches.end()) {
-      auto& match = it->second;
-      if (match.weight < weight) match.weight = weight;
-    } else {
-      matches.emplace(item.id, Data::Match{item.id, weight});
-    }
+    index_.add(item.id, normalized, weight);
   };
 
   // User-defined titles
@@ -100,9 +89,7 @@ void Cache::add(const anime::Details& item) {
 }
 
 void Cache::remove(const anime::Details& item) {
-  for (auto& [_, data] : titles_) {
-    data.matches.erase(item.id);
-  }
+  index_.remove(item.id);
 }
 
 void Cache::update(const anime::Details& item) {

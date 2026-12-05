@@ -19,10 +19,10 @@
 #pragma once
 
 #include <QObject>
-#include <optional>
-#include <set>
 #include <string>
-#include <unordered_map>
+#include <vector>
+
+#include "track/recognition_index.hpp"
 
 namespace anime {
 struct Details;
@@ -37,17 +37,9 @@ class Cache final : public QObject {
 public:
   explicit Cache(QObject* parent);
 
-  struct Data {
-    struct Match {
-      int id;
-      float weight;
-    };
-
-    std::unordered_map<int, Match> matches;
-  };
-
   bool empty() const;
-  const std::optional<Data> find(const std::string& title) const;
+
+  std::vector<TitleIndex::Match> find(const std::string& title) const;
 
   void clear();
   void init();
@@ -57,7 +49,7 @@ public:
   void update(const anime::Details& item);
 
 private:
-  std::unordered_map<std::string, Data> titles_;
+  TitleIndex index_;
 };
 
 Cache* cache();
