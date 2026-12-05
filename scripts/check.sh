@@ -7,8 +7,8 @@
 # 1. License header: updates the copyright range of changed files to end in the
 #    current year, and fails if a file has no header.
 # 2. clang-format -i on every file.
-# 3. clang-tidy on every .cpp file, plus the .cpp files that include a changed
-#    header.
+# 3. clang-tidy on every .cpp file, plus each changed header's own .cpp file
+#    (or, for a header without one, one .cpp file that includes it).
 # 4. clazy on the same .cpp files (via clazy.sh, skipped if not installed).
 #
 # Uses build/compile_commands.json, which every build copies there from its
@@ -62,16 +62,46 @@ IFS='
 '
 set -f
 
-# Translation units: changed .cpp files, plus .cpp files including a changed header
+# Translation units: changed .cpp files, plus one .cpp file per changed header.
+# Findings in a header show up in any file that includes it, and whether the
+# other includers still compile is the build's job.
+#
+# Prints the header's own .cpp file or, for a header without one, a .cpp file
+# that includes it, directly or through other headers (breadth-first)
+source_for_header() {
+  queue=$1
+  seen='
+'
+  while [ -n "$queue" ]; do
+    header=$(printf '%s\n' "$queue" | head -n 1)
+    queue=$(printf '%s\n' "$queue" | tail -n +2)
+    [ -z "$header" ] && continue
+    case "$seen" in *"
+$header
+"*) continue ;; esac
+    seen="$seen$header
+"
+    own=${header%.*}.cpp
+    if [ -f "$own" ]; then
+      echo "$own"
+      return
+    fi
+    includers=$(git grep --untracked -l -F -e "#include \"${header#src/}\"" -- \
+                'src/*.cpp' 'src/*.hpp' 'src/*.h' ':!src/v1')
+    includer=$(printf '%s\n' "$includers" | grep '\.cpp$' | head -n 1)
+    if [ -n "$includer" ]; then
+      echo "$includer"
+      return
+    fi
+    queue="$queue
+$(printf '%s\n' "$includers" | grep -v '\.cpp$')"
+  done
+}
+
 sources=$(printf '%s\n' "$files" | grep '\.cpp$')
 for header in $(printf '%s\n' "$files" | grep -v '\.cpp$'); do
-  # A header's own .cpp file includes it without the path
-  own=${header%.*}.cpp
-  [ -f "$own" ] && sources="$sources
-$own"
-  includers=$(git grep --untracked -l -F -e "#include \"${header#src/}\"" -- 'src/*.cpp' ':!src/v1')
   sources="$sources
-$includers"
+$(source_for_header "$header")"
 done
 sources=$(printf '%s\n' "$sources" | grep -v '^$' | sort -u)
 
