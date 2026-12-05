@@ -30,13 +30,8 @@
 
 #include "base/file.hpp"
 #include "base/string.hpp"
-#include "compat/anime.hpp"
-#include "compat/list.hpp"
-#include "compat/settings.hpp"
 #include "media/anime_utils.hpp"
-#include "taiga/accounts.hpp"
 #include "taiga/path.hpp"
-#include "taiga/settings.hpp"
 #include "taiga/version.hpp"
 
 namespace {
@@ -65,15 +60,16 @@ namespace anime {
 
 Database::Database(QObject* parent) : QObject{parent} {}
 
+bool Database::exists() const {
+  return QFile::exists(fileName());
+}
+
 void Database::init() {
   db_ = QSqlDatabase::addDatabase("QSQLITE");
   db_.setDatabaseName(fileName());
 
-  if (!QFile::exists(fileName())) {
+  if (!exists()) {
     createTables();
-    migrateItemsFromV1();
-    migrateListEntriesFromV1();
-    migrateSettingsFromV1();
     return;
   }
 
@@ -428,72 +424,6 @@ Settings Database::settingsFromQuery(const QSqlQuery& q) const {
       .folder = q.value("folder").toString().toStdString(),
       .synonyms = fromJsonArray(q.value("synonyms")),
   };
-}
-
-void Database::migrateItemsFromV1() {
-  if (!db_.open()) return;
-
-  QSqlQuery q{db_};
-  if (!q.prepare(sql("insertAnime"))) return;
-
-  const auto path = std::format("{}/v1/db/anime.xml", taiga::getDataPath());
-
-  db_.transaction();
-
-  for (const auto& item : compat::v1::readAnimeDatabase(path)) {
-    items_[item.id] = item;
-    bindItemToQuery(item, q);
-    q.exec();
-  }
-
-  db_.commit();
-  db_.close();
-}
-
-void Database::migrateListEntriesFromV1() {
-  if (!db_.open()) return;
-
-  QSqlQuery q{db_};
-  if (!q.prepare(sql("insertAnimeList"))) return;
-
-  const auto path = []() {
-    const auto service = taiga::settings()->syncService();
-    return std::format("{}/v1/user/{}@{}/anime.xml", taiga::getDataPath(),
-                       taiga::accounts()->serviceUsername(service), service);
-  }();
-
-  db_.transaction();
-
-  for (const auto& entry : compat::v1::readListEntries(path)) {
-    if (!items_.contains(entry.animeId)) continue;
-    entries_[entry.animeId] = entry;
-    bindEntryToQuery(entry, q);
-    q.exec();
-  }
-
-  db_.commit();
-  db_.close();
-}
-
-void Database::migrateSettingsFromV1() {
-  if (!db_.open()) return;
-
-  QSqlQuery q{db_};
-  if (!q.prepare(sql("insertAnimeSettings"))) return;
-
-  const auto path = std::format("{}/v1/settings.xml", taiga::getDataPath());
-
-  db_.transaction();
-
-  for (const auto& settings : compat::v1::readAnimeSettings(path)) {
-    if (!items_.contains(settings.id)) continue;
-    settings_[settings.id] = settings;
-    bindSettingsToQuery(settings, q);
-    q.exec();
-  }
-
-  db_.commit();
-  db_.close();
 }
 
 Database* db() {

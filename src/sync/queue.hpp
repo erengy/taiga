@@ -48,6 +48,7 @@ public:
 
   explicit Queue(QObject* parent);
 
+  bool exists() const;
   void init();
 
   void setOptions(const Options& options);
@@ -85,8 +86,6 @@ private:
 
   void bindItemToQuery(const QueueItem& item, QSqlQuery& q) const;
   QueueItem itemFromQuery(const QSqlQuery& q) const;
-
-  void migrateFromV1();
 
   void handleResult(const bool success, const QString& error, const ListEntry* remote);
   void reconcile(const int animeId, const ListEntry* remote);

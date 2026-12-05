@@ -35,6 +35,7 @@ class Database final : public QObject {
 public:
   explicit Database(QObject* parent);
 
+  bool exists() const;
   void init();
 
   const Anime* item(const int id) const;
@@ -76,10 +77,6 @@ private:
   Anime itemFromQuery(const QSqlQuery& q) const;
   ListEntry entryFromQuery(const QSqlQuery& q) const;
   Settings settingsFromQuery(const QSqlQuery& q) const;
-
-  void migrateItemsFromV1();
-  void migrateListEntriesFromV1();
-  void migrateSettingsFromV1();
 
   QSqlDatabase db_;
 

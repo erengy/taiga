@@ -19,14 +19,33 @@
 #include "migration.hpp"
 
 #include <format>
+#include <string>
+#include <string_view>
 
+#include "compat/anime.hpp"
+#include "compat/history.hpp"
+#include "compat/list.hpp"
 #include "compat/settings.hpp"
+#include "media/anime_db.hpp"
+#include "media/anime_history.hpp"
+#include "media/anime_list.hpp"
+#include "media/anime_list_utils.hpp"
 #include "taiga/accounts.hpp"
 #include "taiga/path.hpp"
 #include "taiga/settings.hpp"
 #include "track/update_trigger.hpp"
 
 namespace app {
+
+namespace {
+
+std::string userPath(std::string_view fileName) {
+  const auto service = taiga::settings()->syncService();
+  return std::format("{}/v1/user/{}@{}/{}", taiga::getDataPath(),
+                     taiga::accounts()->serviceUsername(service), service, fileName);
+}
+
+}  // namespace
 
 void migrateSettingsFromV1() {
   const auto path = std::format("{}/v1/settings.xml", taiga::getDataPath());
@@ -70,6 +89,50 @@ void migrateSettingsFromV1() {
   if (v1.myanimelistAccessToken) accounts.setMyanimelistAccessToken(*v1.myanimelistAccessToken);
   if (v1.myanimelistRefreshToken) {
     accounts.setMyanimelistRefreshToken(*v1.myanimelistRefreshToken);
+  }
+}
+
+void migrateDatabaseFromV1() {
+  auto& db = *anime::db();
+
+  db.updateItems(
+      compat::v1::readAnimeDatabase(std::format("{}/v1/db/anime.xml", taiga::getDataPath())));
+
+  auto entries = compat::v1::readListEntries(userPath("anime.xml"));
+  entries.removeIf([&db](const ListEntry& entry) { return !db.item(entry.animeId); });
+  db.updateEntries(entries);
+
+  const auto settingsPath = std::format("{}/v1/settings.xml", taiga::getDataPath());
+  for (const auto& settings : compat::v1::readAnimeSettings(settingsPath)) {
+    if (db.item(settings.id)) db.updateSettings(settings);
+  }
+}
+
+void migrateHistoryFromV1() {
+  anime::history()->add(compat::v1::readHistory(userPath("history.xml")));
+}
+
+// v1 kept the queue in its history file
+void migrateQueueFromV1() {
+  for (const auto& item : compat::v1::readQueue(userPath("history.xml"))) {
+    if (item.deleteEntry) {
+      anime::list::remove(item.animeId);
+      continue;
+    }
+
+    const auto* previous = anime::db()->entry(item.animeId);
+    anime::list::Entry entry = previous ? *previous : anime::list::Entry{.animeId = item.animeId};
+
+    if (item.episode) entry.watchedEpisodes = *item.episode;
+    if (item.score) entry.score = *item.score;
+    if (item.status) entry.status = *item.status;
+    if (item.rewatching) entry.rewatching = *item.rewatching;
+    if (item.rewatchedTimes) entry.rewatchedTimes = *item.rewatchedTimes;
+    if (item.notes) entry.notes = *item.notes;
+    if (item.dateStarted) entry.dateStarted = *item.dateStarted;
+    if (item.dateCompleted) entry.dateCompleted = *item.dateCompleted;
+
+    anime::list::save(entry);
   }
 }
 

@@ -38,9 +38,11 @@ class History final : public QObject {
 public:
   explicit History(QObject* parent);
 
+  bool exists() const;
   void init();
 
   void add(const int animeId, const int episode, const std::time_t time);
+  void add(const QList<HistoryItem>& items);  // ignores `id`, which is assigned
   void remove(const int id);
   void clear();
 
@@ -57,8 +59,6 @@ private:
 
   void bindItemToQuery(const HistoryItem& item, QSqlQuery& q) const;
   HistoryItem itemFromQuery(const QSqlQuery& q) const;
-
-  void migrateFromV1();
 
   QList<HistoryItem> items_;
 };

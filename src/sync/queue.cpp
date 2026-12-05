@@ -26,17 +26,24 @@
 
 #include "base/file.hpp"
 #include "base/string.hpp"
-#include "compat/history.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_list_utils.hpp"
 #include "sync/service.hpp"
-#include "taiga/accounts.hpp"
-#include "taiga/path.hpp"
-#include "taiga/settings.hpp"
 
 namespace sync {
 
 Queue::Queue(QObject* parent) : QObject{parent} {}
+
+bool Queue::exists() const {
+  auto db = QSqlDatabase::database();
+  if (!db.open()) return false;
+
+  const bool tableExists = db.tables().contains("queue");
+
+  db.close();
+
+  return tableExists;
+}
 
 void Queue::init() {
   // Wait for changes to settle, so that edits made in a row are sent together.
@@ -51,16 +58,8 @@ void Queue::init() {
   connect(periodicTimer_, &QTimer::timeout, this, &Queue::processAutomatically);
   periodicTimer_->start();
 
-  auto db = QSqlDatabase::database();
-  if (!db.open()) return;
-
-  const bool tableExists = db.tables().contains("queue");
-
-  db.close();
-
-  if (!tableExists) {
+  if (!exists()) {
     createTable();
-    migrateFromV1();
     return;
   }
 
@@ -335,35 +334,6 @@ QueueItem Queue::itemFromQuery(const QSqlQuery& q) const {
   }
 
   return item;
-}
-
-void Queue::migrateFromV1() {
-  const auto path = []() {
-    const auto service = taiga::settings()->syncService();
-    return std::format("{}/v1/user/{}@{}/history.xml", taiga::getDataPath(),
-                       taiga::accounts()->serviceUsername(service), service);
-  }();
-
-  for (const auto& item : compat::v1::readQueue(path)) {
-    if (item.deleteEntry) {
-      anime::list::remove(item.animeId);
-      continue;
-    }
-
-    const auto* previous = anime::db()->entry(item.animeId);
-    anime::list::Entry entry = previous ? *previous : anime::list::Entry{.animeId = item.animeId};
-
-    if (item.episode) entry.watchedEpisodes = *item.episode;
-    if (item.score) entry.score = *item.score;
-    if (item.status) entry.status = *item.status;
-    if (item.rewatching) entry.rewatching = *item.rewatching;
-    if (item.rewatchedTimes) entry.rewatchedTimes = *item.rewatchedTimes;
-    if (item.notes) entry.notes = *item.notes;
-    if (item.dateStarted) entry.dateStarted = *item.dateStarted;
-    if (item.dateCompleted) entry.dateCompleted = *item.dateCompleted;
-
-    anime::list::save(entry);
-  }
 }
 
 Queue* queue() {

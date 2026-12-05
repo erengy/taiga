@@ -21,5 +21,8 @@
 namespace app {
 
 void migrateSettingsFromV1();
+void migrateDatabaseFromV1();
+void migrateHistoryFromV1();
+void migrateQueueFromV1();
 
 }  // namespace app

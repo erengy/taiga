@@ -91,9 +91,19 @@ int Application::run() {
   taiga::settings()->init();
   app::configure();
 
+  // History and queue use the database's connection, so init it first.
+  const bool databaseExists = anime::db()->exists();
   anime::db()->init();
+  if (!databaseExists) app::migrateDatabaseFromV1();
+
+  const bool historyExists = anime::history()->exists();
   anime::history()->init();
+  if (!historyExists) app::migrateHistoryFromV1();
+
+  const bool queueExists = sync::queue()->exists();
   sync::queue()->init();
+  if (!queueExists) app::migrateQueueFromV1();
+
   track::media::detection()->init();
   track::updateSession()->init();
   share::discord::presence()->init();
