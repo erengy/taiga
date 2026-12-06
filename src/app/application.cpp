@@ -113,7 +113,8 @@ int Application::run() {
   setWindowIcon(gui::theme()->getIcon("taiga", "png"));
 
   QTranslator translator;
-  if (translator.load(QLocale::system(), "taiga", "_", ":/i18n")) {
+  if (translator.load(QLocale::system(), "taiga", "_", ":/i18n") ||
+      translator.load("taiga_en", ":/i18n")) {
     installTranslator(&translator);
   }
 
