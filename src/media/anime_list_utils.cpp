@@ -19,20 +19,33 @@
 #include "anime_list_utils.hpp"
 
 #include <QDate>
-#include <ctime>
+#include <algorithm>
 
 #include "media/anime.hpp"
-#include "media/anime_db.hpp"
-#include "media/anime_history.hpp"
 #include "media/anime_list.hpp"
+#include "media/anime_utils.hpp"
 
 namespace anime::list {
 
 float getProgressRatio(const Details* item, const Entry* entry) {
-  const auto progress = (entry ? entry->watchedEpisodes : 0);
-  const auto total = (item ? item->episodeCount : 0);
-  if (!total) return 0.8f;
-  return std::min(progress / static_cast<float>(total), 1.0f);
+  const int watched = entry ? entry->watchedEpisodes : 0;
+  if (!item || watched <= 0) return 0.0f;
+
+  const int last = lastEpisodeNumber(*item, entry);
+  const int total = estimateEpisodeCount(*item, last);
+  if (total > 0) return std::min(watched / static_cast<float>(total), 1.0f);
+
+  return std::min(0.8f, 0.8f * static_cast<float>(watched) / static_cast<float>(last));
+}
+
+int lastEpisodeNumber(const Details& item, const Entry* entry) {
+  if (isFinishedAiring(item)) return item.episodeCount;
+
+  return std::max({
+      entry ? entry->watchedEpisodes : 0,
+      item.lastAiredEpisode,
+      estimateLastAiredEpisodeNumber(item),
+  });
 }
 
 bool isInList(const Entry* entry) {

@@ -27,6 +27,7 @@ namespace anime::list {
 struct Entry;
 
 float getProgressRatio(const Details* item, const Entry* entry);
+int lastEpisodeNumber(const Details& item, const Entry* entry);
 
 bool isInList(const Entry* entry);
 
