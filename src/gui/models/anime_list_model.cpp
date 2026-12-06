@@ -38,11 +38,8 @@
 
 namespace gui {
 
-AnimeListModel::AnimeListModel(QObject* parent) : QAbstractListModel(parent) {
-  beginInsertRows({}, 0, anime::db()->items().size());
-  ids_ = anime::db()->items().keys();
-  endInsertRows();
-
+AnimeListModel::AnimeListModel(QObject* parent)
+    : QAbstractListModel(parent), ids_{anime::db()->items().keys()} {
   connect(imageProvider(), &ImageProvider::posterChanged, this, [this](int id) {
     if (const auto row = ids_.indexOf(id); row > -1) {
       emit dataChanged(index(row), index(row), {static_cast<int>(AnimeListItemDataRole::Poster)});
