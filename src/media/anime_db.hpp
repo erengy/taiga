@@ -34,6 +34,7 @@ class Database final : public QObject {
 
 public:
   explicit Database(QObject* parent);
+  ~Database() override;
 
   bool exists() const;
   void init();
@@ -61,6 +62,7 @@ signals:
   void entryDeleted(const int id);
 
 private:
+  QSqlDatabase connection() const;
   QString fileName() const;
   QString sql(const QString& name) const;
 
@@ -79,7 +81,7 @@ private:
   ListEntry entryFromQuery(const QSqlQuery& q) const;
   Settings settingsFromQuery(const QSqlQuery& q) const;
 
-  QSqlDatabase db_;
+  QString connectionName_;
 
   QMap<int, Anime> items_;
   QMap<int, ListEntry> entries_;

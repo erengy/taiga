@@ -60,13 +60,18 @@ namespace anime {
 
 Database::Database(QObject* parent) : QObject{parent} {}
 
+Database::~Database() {
+  if (!connectionName_.isEmpty()) QSqlDatabase::removeDatabase(connectionName_);
+}
+
 bool Database::exists() const {
   return QFile::exists(fileName());
 }
 
 void Database::init() {
-  db_ = QSqlDatabase::addDatabase("QSQLITE");
-  db_.setDatabaseName(fileName());
+  auto db = QSqlDatabase::addDatabase("QSQLITE");
+  db.setDatabaseName(fileName());
+  connectionName_ = db.connectionName();
 
   if (!exists()) {
     createTables();
@@ -107,22 +112,23 @@ void Database::updateItem(const Anime& item) {
 
 void Database::updateItems(const QList<Anime>& items) {
   if (items.isEmpty()) return;
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   if (!q.prepare(sql("insertAnime"))) {
-    db_.close();
+    db.close();
     return;
   }
 
-  db_.transaction();
+  db.transaction();
   for (const auto& item : items) {
     bindItemToQuery(item, q);
     q.exec();
   }
-  db_.commit();
+  db.commit();
 
-  db_.close();
+  db.close();
 
   for (const auto& item : items) {
     items_[item.id] = item;
@@ -138,22 +144,23 @@ void Database::updateEntry(const ListEntry& entry) {
 
 void Database::updateEntries(const QList<ListEntry>& entries) {
   if (entries.isEmpty()) return;
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   if (!q.prepare(sql("insertAnimeList"))) {
-    db_.close();
+    db.close();
     return;
   }
 
-  db_.transaction();
+  db.transaction();
   for (const auto& entry : entries) {
     bindEntryToQuery(entry, q);
     q.exec();
   }
-  db_.commit();
+  db.commit();
 
-  db_.close();
+  db.close();
 
   for (const auto& entry : entries) {
     entries_[entry.animeId] = entry;
@@ -169,22 +176,23 @@ void Database::updateSettings(const Settings& settings) {
 
 void Database::updateSettings(const QList<Settings>& settings) {
   if (settings.isEmpty()) return;
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   if (!q.prepare(sql("insertAnimeSettings"))) {
-    db_.close();
+    db.close();
     return;
   }
 
-  db_.transaction();
+  db.transaction();
   for (const auto& item : settings) {
     bindSettingsToQuery(item, q);
     q.exec();
   }
-  db_.commit();
+  db.commit();
 
-  db_.close();
+  db.close();
 
   for (const auto& item : settings) {
     settings_[item.id] = item;
@@ -198,14 +206,15 @@ void Database::deleteItem(const int id) {
   const auto* existing = item(id);
   const auto deleted = existing ? *existing : Anime{.id = id};
 
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   q.prepare("DELETE FROM anime WHERE id = :id");
   q.bindValue(":id", id);
   q.exec();
 
-  db_.close();
+  db.close();
 
   items_.remove(id);
 
@@ -213,18 +222,23 @@ void Database::deleteItem(const int id) {
 }
 
 void Database::deleteEntry(const int animeId) {
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   q.prepare("DELETE FROM anime_list WHERE media_id = :media_id");
   q.bindValue(":media_id", animeId);
   q.exec();
 
-  db_.close();
+  db.close();
 
   entries_.remove(animeId);
 
   emit entryDeleted(animeId);
+}
+
+QSqlDatabase Database::connection() const {
+  return QSqlDatabase::database(connectionName_, false);
 }
 
 QString Database::fileName() const {
@@ -236,14 +250,15 @@ QString Database::sql(const QString& name) const {
 }
 
 void Database::createTables() {
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  const auto tables = db_.tables();
+  const auto tables = db.tables();
 
-  db_.transaction();
+  db.transaction();
 
   if (!tables.contains("meta")) {
-    QSqlQuery q{db_};
+    QSqlQuery q{db};
     q.exec(sql("createMeta"));
     q.prepare("INSERT INTO meta(name, value) VALUES(:name, :value)");
     q.bindValue(":name", "version");
@@ -252,28 +267,29 @@ void Database::createTables() {
   }
 
   if (!tables.contains("anime")) {
-    QSqlQuery q{db_};
+    QSqlQuery q{db};
     q.exec(sql("createAnime"));
   }
 
   if (!tables.contains("anime_list")) {
-    QSqlQuery q{db_};
+    QSqlQuery q{db};
     q.exec(sql("createAnimeList"));
   }
 
   if (!tables.contains("anime_settings")) {
-    QSqlQuery q{db_};
+    QSqlQuery q{db};
     q.exec(sql("createAnimeSettings"));
   }
 
-  db_.commit();
-  db_.close();
+  db.commit();
+  db.close();
 }
 
 QString Database::currentVersion() {
-  if (!db_.open()) return {};
+  auto db = connection();
+  if (!db.open()) return {};
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
 
   if (!q.prepare("SELECT value FROM meta WHERE name = :name")) return {};
 
@@ -281,15 +297,16 @@ QString Database::currentVersion() {
   q.exec();
   const QString version = q.value(0).toString();
 
-  db_.close();
+  db.close();
 
   return version;
 }
 
 void Database::readItems() {
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   if (!q.exec("SELECT * FROM anime")) return;
 
   while (q.next()) {
@@ -297,13 +314,14 @@ void Database::readItems() {
     items_[id] = itemFromQuery(q);
   }
 
-  db_.close();
+  db.close();
 }
 
 void Database::readEntries() {
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   if (!q.exec("SELECT * FROM anime_list")) return;
 
   while (q.next()) {
@@ -311,16 +329,17 @@ void Database::readEntries() {
     entries_[id] = entryFromQuery(q);
   }
 
-  db_.close();
+  db.close();
 }
 
 void Database::readSettings() {
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
 
   if (!q.exec("SELECT * FROM anime_settings")) {
-    db_.close();
+    db.close();
     return;
   }
 
@@ -329,7 +348,7 @@ void Database::readSettings() {
     settings_[id] = settingsFromQuery(q);
   }
 
-  db_.close();
+  db.close();
 }
 
 void Database::bindItemToQuery(const Anime& item, QSqlQuery& q) const {
