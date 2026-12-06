@@ -26,6 +26,7 @@
 
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
+#include "sync/list_updates.hpp"
 #include "sync/queue.hpp"
 #include "sync/settings.hpp"
 #include "taiga/accounts.hpp"
@@ -167,6 +168,38 @@ private slots:
     const auto data = QJsonDocument::fromJson(requests[0].body).object().value("data").toObject();
     QCOMPARE(data.value("id").toString(), u"100"_s);
     QCOMPARE(data.value("attributes").toObject(), (QJsonObject{{"progress", 6}}));
+    QCOMPARE(sync::queue()->count(), 0);
+  }
+
+  void readdRemovedEntry() {
+    anime::db()->updateEntry(ListEntry{.id = 100,
+                                       .animeId = 1,
+                                       .watchedEpisodes = 3,
+                                       .status = anime::list::Status::Watching,
+                                       .notes = "Notes"});
+    sync::removeEntry(1);
+    sync::saveEntry(
+        ListEntry{.animeId = 1, .watchedEpisodes = 4, .status = anime::list::Status::Watching});
+    network_.respond(200, R"({"data": {"id": "100", "attributes": {"progress": 4}}})");
+
+    sync::queue()->process();
+    QVERIFY(waitForReplies());
+
+    // The removal wasn't sent yet, so the entry is replaced instead of added again
+    const auto& requests = network_.requests();
+    QCOMPARE(requests.size(), 1);
+    QCOMPARE(requests[0].method, "PATCH");
+    QCOMPARE(requests[0].url.path(), u"/api/edge/library-entries/100"_s);
+
+    const auto attributes = QJsonDocument::fromJson(requests[0].body)
+                                .object()
+                                .value("data")
+                                .toObject()
+                                .value("attributes")
+                                .toObject();
+    QCOMPARE(attributes.value("progress").toInt(), 4);
+    QCOMPARE(attributes.value("notes").toString(), QString{});
+    QVERIFY(attributes.value("ratingTwenty").isNull());
     QCOMPARE(sync::queue()->count(), 0);
   }
 
