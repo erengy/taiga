@@ -32,8 +32,10 @@ using anime::list::Field;
 using anime::list::Fields;
 
 void saveEntry(Entry entry) {
+  // A removed entry that is saved again is added anew, so all of its fields are new
   const auto previous = anime::db()->entry(entry.animeId);
-  const Entry baseline = previous ? *previous : Entry{.animeId = entry.animeId};
+  const Entry baseline =
+      previous && !previous->pendingDelete ? *previous : Entry{.animeId = entry.animeId};
 
   Fields dirty;
   if (baseline.watchedEpisodes != entry.watchedEpisodes) dirty |= Field::Episode;
