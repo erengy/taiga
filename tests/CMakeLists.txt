@@ -19,7 +19,11 @@ target_link_libraries(taiga-test-utils PUBLIC
 	taiga-core
 )
 
+taiga_add_test(base/chrono LIBS taiga-base)
+taiga_add_test(base/file LIBS taiga-base)
+taiga_add_test(base/settings LIBS taiga-base)
 taiga_add_test(base/string LIBS taiga-base)
+taiga_add_test(base/xml LIBS taiga-base)
 taiga_add_test(media/anime_db LIBS taiga-media taiga-resources)
 taiga_add_test(media/anime_list_utils LIBS taiga-media)
 taiga_add_test(track/episode LIBS taiga-track)
