@@ -18,19 +18,35 @@
 
 #include "share/discord_rpc.hpp"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QTest>
+#include <QUuid>
+#include <chrono>
+
+#include "share/discord_ipc.hpp"
+#include "share/fake_discord.hpp"
 
 using namespace Qt::Literals::StringLiterals;
+using namespace std::chrono_literals;
 using share::discord::Activity;
+using share::discord::ActivityManager;
 using share::discord::ActivityType;
 using share::discord::StatusDisplayType;
+using share::discord::ipc::Client;
+using share::discord::ipc::Opcode;
+using test::FakeDiscord;
 
 class DiscordRpcTest : public QObject {
   Q_OBJECT
 
 private slots:
+  void init() {
+    // A unique name, so that the real Discord app is never involved
+    prefix_ = u"taiga-test-%1-"_s.arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+  }
+
   void emptyActivity() {
     const auto json = share::discord::toJson(Activity{});
     QCOMPARE(json, (QJsonObject{{"type", 0}}));
@@ -128,7 +144,112 @@ private slots:
     QCOMPARE(buttons[0]["url"].toString(), u"https://example.com/2"_s);
     QCOMPARE(buttons[1]["label"].toString(), u"Second"_s);
   }
+
+  void activityIsSentWhenReady() {
+    FakeDiscord discord{socketName()};
+    ActivityManager manager{createClient()};
+    const Activity activity{.details = u"Title"_s};
+    manager.setActivity(activity);
+    manager.open();
+
+    QTRY_COMPARE(discord.frames().size(), 1);
+    QVERIFY(discord.commands().isEmpty());
+    discord.sendReady();
+
+    QTRY_COMPARE(discord.commands().size(), 1);
+    const auto command = discord.commands()[0];
+    QCOMPARE(command["cmd"].toString(), u"SET_ACTIVITY"_s);
+    QCOMPARE(command["args"]["pid"].toInteger(), QCoreApplication::applicationPid());
+    QCOMPARE(command["args"]["activity"].toObject(), share::discord::toJson(activity));
+  }
+
+  void sameActivityIsSentOnce() {
+    FakeDiscord discord{socketName()};
+    auto* client = createClient();
+    ActivityManager manager{client};
+    openReady(manager, *client, discord);
+
+    manager.setActivity({.details = u"Title"_s});
+    QTRY_COMPARE(discord.commands().size(), 1);
+
+    manager.setActivity({.details = u"Title"_s});
+    QTest::qWait(100);
+    QCOMPARE(discord.commands().size(), 1);
+
+    manager.setActivity({.details = u"Other"_s});
+    QTRY_COMPARE(discord.commands().size(), 2);
+    QCOMPARE(discord.commands()[1]["args"]["activity"]["details"].toString(), u"Other"_s);
+  }
+
+  void clearActivity() {
+    FakeDiscord discord{socketName()};
+    auto* client = createClient();
+    ActivityManager manager{client};
+    openReady(manager, *client, discord);
+
+    // Nothing to clear
+    manager.clearActivity();
+    QTest::qWait(100);
+    QVERIFY(discord.commands().isEmpty());
+
+    manager.setActivity({.details = u"Title"_s});
+    manager.clearActivity();
+    QTRY_COMPARE(discord.commands().size(), 2);
+    const auto args = discord.commands()[1]["args"].toObject();
+    QCOMPARE(args["pid"].toInteger(), QCoreApplication::applicationPid());
+    QVERIFY(!args.contains(u"activity"_s));
+
+    manager.clearActivity();
+    QTest::qWait(100);
+    QCOMPARE(discord.commands().size(), 2);
+  }
+
+  void activityIsSentAgainAfterReconnecting() {
+    FakeDiscord discord{socketName()};
+    auto* client = createClient();
+    ActivityManager manager{client};
+    openReady(manager, *client, discord);
+    manager.setActivity({.details = u"Title"_s});
+    QTRY_COMPARE(discord.commands().size(), 1);
+
+    discord.disconnectClient();
+    QTRY_COMPARE(discord.connections(), 2);
+    QTRY_COMPARE(discord.frames().size(), 3);
+    QCOMPARE(discord.frames()[2].opcode, Opcode::Handshake);
+
+    discord.sendReady();
+    QTRY_COMPARE(discord.commands().size(), 2);
+    QCOMPARE(discord.commands()[1]["args"]["activity"]["details"].toString(), u"Title"_s);
+  }
+
+  void closeDisconnects() {
+    FakeDiscord discord{socketName()};
+    auto* client = createClient();
+    ActivityManager manager{client};
+    openReady(manager, *client, discord);
+
+    manager.close();
+    QTRY_VERIFY(!discord.isConnected());
+  }
+
+private:
+  QString socketName() const {
+    return test::discordSocketName(prefix_, 0);
+  }
+
+  Client* createClient() const {
+    return new Client{u"123"_s, nullptr, prefix_, 50ms};
+  }
+
+  static void openReady(ActivityManager& manager, const Client& client, FakeDiscord& discord) {
+    manager.open();
+    QTRY_COMPARE(discord.frames().size(), 1);
+    discord.sendReady();
+    QTRY_VERIFY(client.isReady());
+  }
+
+  QString prefix_;
 };
 
-QTEST_APPLESS_MAIN(DiscordRpcTest)
+QTEST_GUILESS_MAIN(DiscordRpcTest)
 #include "discord_rpc_test.moc"

@@ -39,8 +39,14 @@ taiga_add_test(media/anime_list_utils LIBS taiga-media)
 taiga_add_test(media/anime_season LIBS taiga-media)
 taiga_add_test(media/anime_utils LIBS taiga-media taiga-resources)
 taiga_add_test(share/discord LIBS taiga-share taiga-resources)
-taiga_add_test(share/discord_ipc LIBS taiga-share)
-taiga_add_test(share/discord_rpc LIBS taiga-share)
+taiga_add_test(share/discord_ipc
+	SOURCES share/fake_discord.cpp share/fake_discord.hpp
+	LIBS taiga-share
+)
+taiga_add_test(share/discord_rpc
+	SOURCES share/fake_discord.cpp share/fake_discord.hpp
+	LIBS taiga-share
+)
 taiga_add_test(share/event LIBS taiga-share taiga-resources)
 taiga_add_test(share/http LIBS taiga-share taiga-resources)
 taiga_add_test(sync/anilist/anilist_parsers LIBS taiga-sync)

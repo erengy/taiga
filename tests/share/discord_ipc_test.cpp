@@ -18,109 +18,19 @@
 
 #include "share/discord_ipc.hpp"
 
-#include <QJsonDocument>
 #include <QJsonObject>
-#include <QLocalServer>
-#include <QLocalSocket>
 #include <QSignalSpy>
 #include <QTest>
 #include <QUuid>
-#include <QtEndian>
 #include <chrono>
+
+#include "share/fake_discord.hpp"
 
 using namespace Qt::Literals::StringLiterals;
 using namespace std::chrono_literals;
 using share::discord::ipc::Client;
 using share::discord::ipc::Opcode;
-
-namespace {
-
-struct Frame {
-  Opcode opcode;
-  QJsonObject json;
-};
-
-QByteArray encodeFrame(const Opcode opcode, const QByteArray& payload) {
-  QByteArray frame(8, Qt::Uninitialized);
-  qToLittleEndian<qint32>(static_cast<qint32>(opcode), frame.data());
-  qToLittleEndian<qint32>(static_cast<qint32>(payload.size()), frame.data() + 4);
-  return frame + payload;
-}
-
-QByteArray encodeFrame(const Opcode opcode, const QJsonObject& json) {
-  return encodeFrame(opcode, QJsonDocument{json}.toJson(QJsonDocument::Compact));
-}
-
-// Stands in for the Discord desktop app
-class FakeDiscord final : public QObject {
-  Q_OBJECT
-
-public:
-  explicit FakeDiscord(const QString& name) {
-    connect(&server_, &QLocalServer::newConnection, this, [this]() {
-      while (auto* socket = server_.nextPendingConnection()) {
-        socket_ = socket;
-        ++connections_;
-        connect(socket, &QLocalSocket::readyRead, this, [this, socket]() { read(*socket); });
-      }
-    });
-    server_.listen(name);
-  }
-
-  bool isListening() const {
-    return server_.isListening();
-  }
-
-  int connections() const {
-    return connections_;
-  }
-
-  bool isConnected() const {
-    return socket_ && socket_->state() == QLocalSocket::ConnectedState;
-  }
-
-  const QList<Frame>& frames() const {
-    return frames_;
-  }
-
-  void send(const Opcode opcode, const QJsonObject& json) {
-    sendRaw(encodeFrame(opcode, json));
-  }
-
-  void sendRaw(const QByteArray& data) {
-    socket_->write(data);
-    socket_->flush();
-  }
-
-  void sendReady() {
-    send(Opcode::Frame, {{"cmd", "DISPATCH"}, {"evt", "READY"}});
-  }
-
-  void disconnectClient() {
-    socket_->disconnectFromServer();
-  }
-
-private:
-  void read(QLocalSocket& socket) {
-    buffer_ += socket.readAll();
-    while (buffer_.size() >= 8) {
-      const auto opcode = qFromLittleEndian<qint32>(buffer_.constData());
-      const auto length = qFromLittleEndian<qint32>(buffer_.constData() + 4);
-      if (buffer_.size() < 8 + length) break;
-      const auto payload = buffer_.mid(8, length);
-      buffer_.remove(0, 8 + length);
-      frames_.append({static_cast<Opcode>(opcode), QJsonDocument::fromJson(payload).object()});
-    }
-  }
-
-  QLocalServer server_;
-  QLocalSocket* socket_ = nullptr;
-  QByteArray buffer_;
-  QList<Frame> frames_;
-  int connections_ = 0;
-};
-
-}  // namespace
+using test::FakeDiscord;
 
 class DiscordIpcTest : public QObject {
   Q_OBJECT
@@ -195,7 +105,8 @@ private slots:
     QTRY_COMPARE(discord.frames().size(), 1);
 
     const QSignalSpy spy{&client, &Client::ready};
-    const auto frame = encodeFrame(Opcode::Frame, {{"cmd", "DISPATCH"}, {"evt", "READY"}});
+    const auto frame =
+        test::encodeDiscordFrame(Opcode::Frame, {{"cmd", "DISPATCH"}, {"evt", "READY"}});
     discord.sendRaw(frame.first(5));
     QTest::qWait(50);
     QCOMPARE(spy.count(), 0);
@@ -260,7 +171,8 @@ private slots:
     client.open();
     QTRY_COMPARE(discord.frames().size(), 1);
 
-    discord.sendRaw(encodeFrame(Opcode::Frame, QByteArray{}).replace(4, 4, "\xff\xff\xff\xff"));
+    discord.sendRaw(
+        test::encodeDiscordFrame(Opcode::Frame, QByteArray{}).replace(4, 4, "\xff\xff\xff\xff"));
     QTRY_COMPARE(discord.connections(), 2);
   }
 
@@ -298,17 +210,7 @@ private slots:
 
 private:
   QString socketName(const int index) const {
-    const auto name = prefix_ + QString::number(index);
-#ifdef Q_OS_WINDOWS
-    return name;
-#else
-    for (const auto variable : {"XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"}) {
-      if (const auto dir = qEnvironmentVariable(variable); !dir.isEmpty()) {
-        return u"%1/%2"_s.arg(dir, name);
-      }
-    }
-    return u"/tmp/%1"_s.arg(name);
-#endif
+    return test::discordSocketName(prefix_, index);
   }
 
   QString prefix_;
