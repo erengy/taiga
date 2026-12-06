@@ -18,10 +18,21 @@
 
 #include "media/anime_list_utils.hpp"
 
+#include <QDate>
 #include <QTest>
 
 #include "media/anime.hpp"
 #include "media/anime_list.hpp"
+
+using anime::list::Status;
+
+namespace {
+
+FuzzyDate today() {
+  return FuzzyDate{QDate::currentDate().toStdSysDays()};
+}
+
+}  // namespace
 
 class AnimeListUtilsTest : public QObject {
   Q_OBJECT
@@ -59,6 +70,82 @@ private slots:
   void getProgressRatioWithoutItem() {
     const ListEntry entry{.watchedEpisodes = 3};
     QCOMPARE(anime::list::getProgressRatio(nullptr, &entry), 0.0f);
+  }
+
+  void isInList() {
+    const ListEntry notInList{.status = Status::NotInList};
+    const ListEntry pendingDelete{.status = Status::Watching, .pendingDelete = true};
+    const ListEntry watching{.status = Status::Watching};
+
+    QVERIFY(!anime::list::isInList(nullptr));
+    QVERIFY(!anime::list::isInList(&notInList));
+    QVERIFY(!anime::list::isInList(&pendingDelete));
+    QVERIFY(anime::list::isInList(&watching));
+  }
+
+  void watchingFirstEpisodeStartsEntry() {
+    const Anime item{.id = 1, .episodeCount = 12};
+    const auto entry = anime::list::entryWithEpisodeWatched(item, nullptr, 1);
+    QCOMPARE(entry.animeId, 1);
+    QCOMPARE(entry.watchedEpisodes, 1);
+    QCOMPARE(entry.status, Status::Watching);
+    QCOMPARE(entry.dateStarted, today());
+    QVERIFY(entry.dateCompleted.empty());
+  }
+
+  void existingStartDateIsKept() {
+    const Anime item{.id = 1, .episodeCount = 12};
+    const ListEntry existing{.status = Status::PlanToWatch, .dateStarted = FuzzyDate{"2020-01-01"}};
+    const auto entry = anime::list::entryWithEpisodeWatched(item, &existing, 1);
+    QCOMPARE(entry.status, Status::Watching);
+    QCOMPARE(entry.dateStarted, FuzzyDate{"2020-01-01"});
+  }
+
+  void entryPendingDeleteStartsOver() {
+    const Anime item{.id = 1, .episodeCount = 12};
+    const ListEntry existing{
+        .id = 5, .watchedEpisodes = 8, .status = Status::Watching, .pendingDelete = true};
+    const auto entry = anime::list::entryWithEpisodeWatched(item, &existing, 1);
+    QCOMPARE(entry.id, anime::list::kUnknownId);
+    QVERIFY(!entry.pendingDelete);
+  }
+
+  void watchingFinalEpisodeCompletesEntry() {
+    const Anime item{.id = 1, .episodeCount = 12};
+    const ListEntry existing{.watchedEpisodes = 11, .status = Status::Watching};
+    const auto entry = anime::list::entryWithEpisodeWatched(item, &existing, 12);
+    QCOMPARE(entry.status, Status::Completed);
+    QCOMPARE(entry.dateCompleted, today());
+    QCOMPARE(entry.rewatchedTimes, 0);
+  }
+
+  void unknownCountNeverCompletes() {
+    const Anime item{.id = 1, .episodeCount = 0};
+    const ListEntry existing{.watchedEpisodes = 11, .status = Status::Watching};
+    const auto entry = anime::list::entryWithEpisodeWatched(item, &existing, 12);
+    QCOMPARE(entry.status, Status::Watching);
+    QVERIFY(entry.dateCompleted.empty());
+  }
+
+  void rewatchingKeepsStatusUntilFinalEpisode() {
+    const Anime item{.id = 1, .episodeCount = 12};
+    const ListEntry existing{
+        .watchedEpisodes = 3,
+        .status = Status::Completed,
+        .rewatchedTimes = 1,
+        .rewatching = true,
+        .dateCompleted = FuzzyDate{"2020-01-01"},
+    };
+
+    const auto midway = anime::list::entryWithEpisodeWatched(item, &existing, 4);
+    QCOMPARE(midway.status, Status::Completed);
+    QVERIFY(midway.rewatching);
+
+    const auto finished = anime::list::entryWithEpisodeWatched(item, &midway, 12);
+    QCOMPARE(finished.status, Status::Completed);
+    QVERIFY(!finished.rewatching);
+    QCOMPARE(finished.rewatchedTimes, 2);
+    QCOMPARE(finished.dateCompleted, FuzzyDate{"2020-01-01"});
   }
 };
 

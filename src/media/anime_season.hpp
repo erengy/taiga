@@ -38,6 +38,7 @@ public:
   Season& operator++();
   Season& operator--();
   std::strong_ordering operator<=>(const Season& season) const;
+  bool operator==(const Season& season) const = default;
 
   bool hasName() const;
   bool hasYear() const;
