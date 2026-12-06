@@ -33,6 +33,7 @@ private slots:
     QTest::addColumn<RatingSystem>("ratingSystem");
 
     QTest::newRow("100 point") << RatingSystem::Point100;
+    QTest::newRow("10 point decimal") << RatingSystem::Point10Decimal;
     QTest::newRow("10 point") << RatingSystem::Point10;
     QTest::newRow("5 star") << RatingSystem::Point5;
     QTest::newRow("3 point smiley") << RatingSystem::Point3;
