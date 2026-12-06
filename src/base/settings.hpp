@@ -18,8 +18,10 @@
 
 #pragma once
 
+#include <QHash>
 #include <QSettings>
 #include <QString>
+#include <QVariant>
 #include <string_view>
 
 namespace base {
@@ -41,6 +43,9 @@ protected:
   void setValue(QAnyStringView key, const std::string_view value) const;
 
   QSettings settings() const;
+
+private:
+  mutable QHash<QString, QVariant> cache_;
 };
 
 }  // namespace base

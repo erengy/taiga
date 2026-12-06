@@ -18,7 +18,6 @@
 
 #include "settings.hpp"
 
-#include <optional>
 #include <string>
 
 #include "base/string.hpp"
@@ -27,29 +26,11 @@
 
 namespace anime::settings {
 
-namespace {
-
-// Titles are looked up often (e.g. sorting lists), and only `setTitleLanguage` changes it.
-std::optional<TitleLanguage>& titleLanguageCache() {
-  static std::optional<TitleLanguage> cache;
-  return cache;
-}
-
-}  // namespace
-
 TitleLanguage titleLanguage() {
-  auto& cache = titleLanguageCache();
-  if (!cache) {
-    const auto language = taiga::settingsStore()->value(kTitleLanguage, u"romaji"_s).toString();
-    if (language == u"english") {
-      cache = TitleLanguage::English;
-    } else if (language == u"native") {
-      cache = TitleLanguage::Native;
-    } else {
-      cache = TitleLanguage::Romaji;
-    }
-  }
-  return *cache;
+  const auto language = taiga::settingsStore()->value(kTitleLanguage, u"romaji"_s).toString();
+  if (language == u"english") return TitleLanguage::English;
+  if (language == u"native") return TitleLanguage::Native;
+  return TitleLanguage::Romaji;
 }
 
 void setTitleLanguage(const TitleLanguage language) {
@@ -65,7 +46,6 @@ void setTitleLanguage(const TitleLanguage language) {
     }
   }();
   taiga::settingsStore()->setValue(kTitleLanguage, slug);
-  titleLanguageCache() = language;
 }
 
 }  // namespace anime::settings

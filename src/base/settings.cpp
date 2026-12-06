@@ -46,11 +46,14 @@ QSettings::Format jsonSettingsFormat() {
 namespace base {
 
 QVariant Settings::value(QAnyStringView key) const {
-  return settings().value(key);
+  const auto name = key.toString();
+  if (const auto it = cache_.constFind(name); it != cache_.cend()) return *it;
+  return cache_.insert(name, settings().value(key)).value();
 }
 
 QVariant Settings::value(QAnyStringView key, const QVariant& defaultValue) const {
-  return settings().value(key, defaultValue);
+  const auto stored = value(key);
+  return stored.isValid() ? stored : defaultValue;
 }
 
 void Settings::setValue(QAnyStringView key, const QVariant& value) const {
@@ -62,6 +65,7 @@ void Settings::setValue(QAnyStringView key, const QVariant& value) const {
 
   qsettings.setValue(key, value);
   qsettings.sync();
+  cache_.remove(key.toString());
 
   onValueChanged(key);
 }
