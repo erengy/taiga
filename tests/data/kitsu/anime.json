@@ -1,0 +1,34 @@
+{
+  "data": {
+    "id": "3936",
+    "type": "anime",
+    "attributes": {
+      "slug": "fullmetal-alchemist-brotherhood",
+      "synopsis": "Synopsis",
+      "titles": {
+        "en": "Fullmetal Alchemist: Brotherhood",
+        "en_jp": "Hagane no Renkinjutsushi: Fullmetal Alchemist",
+        "ja_jp": "鋼の錬金術師 FULLMETAL ALCHEMIST"
+      },
+      "canonicalTitle": "Fullmetal Alchemist: Brotherhood",
+      "abbreviatedTitles": ["FMA:B", ""],
+      "averageRating": "88.27",
+      "startDate": "2009-04-05",
+      "endDate": "2010-07-04",
+      "popularityRank": 12,
+      "ageRating": "r",
+      "subtype": "TV",
+      "status": "finished",
+      "posterImage": {"large": "https://example.com/3936.jpg"},
+      "episodeCount": 64,
+      "episodeLength": 24,
+      "youtubeVideoId": "abc123"
+    }
+  },
+  "included": [
+    {"id": "1", "type": "categories", "attributes": {"title": "Action"}},
+    {"id": "2", "type": "animeProductions", "attributes": {}},
+    {"id": "3", "type": "producers", "attributes": {"name": "Aniplex"}},
+    {"id": "4", "type": "categories", "attributes": {"title": "Adventure"}}
+  ]
+}

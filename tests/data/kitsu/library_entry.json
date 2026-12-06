@@ -1,0 +1,19 @@
+{
+  "id": "12345678",
+  "type": "libraryEntries",
+  "attributes": {
+    "status": "completed",
+    "progress": 64,
+    "reconsuming": false,
+    "reconsumeCount": 2,
+    "notes": "Notes",
+    "private": true,
+    "ratingTwenty": 17,
+    "startedAt": "2023-01-02T00:00:00.000Z",
+    "finishedAt": null,
+    "updatedAt": "2023-11-14T22:13:20.000Z"
+  },
+  "relationships": {
+    "anime": {"data": {"type": "anime", "id": "3936"}}
+  }
+}

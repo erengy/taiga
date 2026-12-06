@@ -1,0 +1,15 @@
+{
+  "id": 1,
+  "title": {"romaji": "Romaji", "english": null, "native": "原題"},
+  "format": "ONA",
+  "status": "RELEASING",
+  "startDate": {"year": 2024, "month": null, "day": null},
+  "endDate": {"year": null, "month": null, "day": null},
+  "episodes": null,
+  "duration": null,
+  "isAdult": true,
+  "countryOfOrigin": "CN",
+  "trailer": {"id": "xyz", "site": "dailymotion"},
+  "averageScore": null,
+  "nextAiringEpisode": {"airingAt": 1800000000, "episode": 5}
+}
