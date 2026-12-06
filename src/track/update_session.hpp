@@ -34,7 +34,9 @@ class UpdateSession final : public QObject {
   Q_DISABLE_COPY_MOVE(UpdateSession)
 
 public:
-  UpdateSession(QObject* parent);
+  // Each tick counts as a second of watching. Tests can tick faster to skip waiting.
+  explicit UpdateSession(QObject* parent,
+                         std::chrono::milliseconds tickInterval = std::chrono::seconds{1});
 
   // Changes to settings apply to the current media too. Time already watched still counts towards
   // the delay. Whether media is outside library folders is decided when it starts.

@@ -83,7 +83,8 @@ private slots:
     track::settings::setUpdatePauseWhenUnfocused(false);
     track::settings::setUpdateLibraryOnly(false);
 
-    session_ = std::make_unique<track::UpdateSession>(nullptr);
+    // A second of watching takes 10 ms
+    session_ = std::make_unique<track::UpdateSession>(nullptr, 10ms);
     session_->init();
   }
 
@@ -107,8 +108,9 @@ private slots:
   }
 
   void countdownTicks() {
+    track::settings::setUpdateDelay(60s);
     play(makeEpisode("3"));
-    QTRY_VERIFY(session_->state().remaining < track::settings::kUpdateDelayMin);
+    QTRY_VERIFY(session_->state().remaining < 60s);
     QCOMPARE(session_->state().phase, Phase::Countdown);
   }
 
@@ -205,7 +207,7 @@ private slots:
   void commitsAfterDelay() {
     play(makeEpisode("3"));
 
-    QTRY_COMPARE_WITH_TIMEOUT(session_->state().phase, Phase::Committed, 15s);
+    QTRY_COMPARE(session_->state().phase, Phase::Committed);
     QCOMPARE(watchedEpisodes(), 3);
   }
 
@@ -213,7 +215,7 @@ private slots:
     track::settings::setUpdateTrigger(track::UpdateTrigger::OnPlayerClose);
     play(makeEpisode("3"));
 
-    QTRY_COMPARE_WITH_TIMEOUT(session_->state().phase, Phase::WaitingForClose, 15s);
+    QTRY_COMPARE(session_->state().phase, Phase::WaitingForClose);
     QCOMPARE(watchedEpisodes(), 2);
 
     play(std::nullopt);

@@ -58,9 +58,10 @@ bool isOutsideLibrary() {
 
 }  // namespace
 
-UpdateSession::UpdateSession(QObject* parent) : QObject(parent) {
+UpdateSession::UpdateSession(QObject* parent, const std::chrono::milliseconds tickInterval)
+    : QObject(parent) {
   timer_ = new QTimer(this);
-  timer_->setInterval(std::chrono::seconds{1});
+  timer_->setInterval(tickInterval);
   timer_->setTimerType(Qt::PreciseTimer);
   connect(timer_, &QTimer::timeout, this, &UpdateSession::tick);
 }
