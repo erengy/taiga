@@ -181,7 +181,7 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
           if (anime->episodeLength < 1) return disabledTextColor;
           break;
         case ColumnSeason:
-          if (!anime->dateStarted) return disabledTextColor;
+          if (!anime->dateStarted.year()) return disabledTextColor;
           break;
         case ColumnType:
           if (anime->type == anime::Type::Unknown) return disabledTextColor;
@@ -190,10 +190,10 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
           if (entry && !entry->score) return disabledTextColor;
           break;
         case ColumnStarted:
-          if (entry && !entry->dateStarted) return disabledTextColor;
+          if (entry && !entry->dateStarted.year()) return disabledTextColor;
           break;
         case ColumnCompleted:
-          if (entry && !entry->dateCompleted) return disabledTextColor;
+          if (entry && !entry->dateCompleted.year()) return disabledTextColor;
           break;
         case ColumnLastUpdated:
           if (entry && !entry->lastUpdated) return disabledTextColor;
