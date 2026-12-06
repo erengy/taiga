@@ -30,6 +30,14 @@
 using anime::list::Entry;
 using anime::list::Field;
 
+namespace {
+
+constexpr anime::list::Fields kAllFields{Field::Episode | Field::Score | Field::Status |
+                                         Field::Rewatching | Field::RewatchedTimes |
+                                         Field::DateStarted | Field::DateCompleted | Field::Notes};
+
+}  // namespace
+
 class ListUpdatesTest : public QObject {
   Q_OBJECT
 
@@ -121,9 +129,11 @@ private slots:
     entry.watchedEpisodes = 4;
     sync::saveEntry(entry);
 
-    QVERIFY(!anime::db()->entry(1)->pendingDelete);
+    const auto* saved = anime::db()->entry(1);
+    QVERIFY(!saved->pendingDelete);
+    QCOMPARE(saved->id, 10);
     QCOMPARE(sync::queue()->count(), 1);
-    QCOMPARE(sync::queue()->currentItem()->dirty, Field::Episode);
+    QCOMPARE(sync::queue()->currentItem()->dirty, kAllFields);
   }
 
   void saveRemovedEntryWithSameFields() {
@@ -135,7 +145,19 @@ private slots:
     sync::saveEntry(entry);
 
     QVERIFY(!anime::db()->entry(1)->pendingDelete);
-    QCOMPARE(sync::queue()->currentItem()->dirty, Field::Episode);
+    QCOMPARE(sync::queue()->currentItem()->dirty, kAllFields);
+  }
+
+  void saveRemovedEntryAnew() {
+    anime::db()->updateEntry(Entry{.id = 10, .animeId = 1, .watchedEpisodes = 3});
+    sync::removeEntry(1);
+
+    sync::saveEntry(Entry{.animeId = 1, .watchedEpisodes = 1});
+
+    const auto* saved = anime::db()->entry(1);
+    QCOMPARE(saved->id, 10);
+    QCOMPARE(saved->watchedEpisodes, 1);
+    QCOMPARE(sync::queue()->currentItem()->dirty, kAllFields);
   }
 
   void removeEntry() {
