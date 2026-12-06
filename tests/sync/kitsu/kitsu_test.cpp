@@ -18,11 +18,13 @@
 
 #include "sync/kitsu/kitsu.hpp"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
 #include <QTest>
 #include <QUrlQuery>
+#include <optional>
 
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
@@ -37,6 +39,22 @@
 using namespace Qt::Literals::StringLiterals;
 using anime::list::Field;
 using sync::kitsu::Service;
+
+namespace {
+
+QByteArray searchPage(const QList<int>& ids, const std::optional<int> nextOffset = {}) {
+  QJsonArray data;
+  for (const int id : ids) data.append(QJsonObject{{"id", QString::number(id)}});
+  QJsonObject links;
+  if (nextOffset) {
+    links["next"] =
+        u"https://kitsu.app/api/edge/anime?page%5Blimit%5D=20&page%5Boffset%5D=%1"_s.arg(
+            *nextOffset);
+  }
+  return QJsonDocument{QJsonObject{{"data", data}, {"links", links}}}.toJson();
+}
+
+}  // namespace
 
 class KitsuTest : public QObject {
   Q_OBJECT
@@ -132,6 +150,98 @@ private slots:
     QVERIFY(anime::db()->item(1));
     QVERIFY(anime::db()->entry(2));
     QVERIFY(!anime::db()->entry(3));
+  }
+
+  void searchByText() {
+    const sync::SearchParams params{.text = u"fma"_s, .type = anime::Type::Tv};
+    network_.respond(200, searchPage({1, 2}, 20));
+    const QSignalSpy spy{Service::instance(), &Service::searchCompleted};
+
+    Service::instance()->search(params);
+    QVERIFY(waitForReplies());
+
+    // Only season results are paged through
+    const auto& requests = network_.requests();
+    QCOMPARE(requests.size(), 1);
+    QCOMPARE(requests[0].url.path(), u"/api/edge/anime"_s);
+    const auto items = query(requests[0]);
+    QCOMPARE(items.queryItemValue(u"filter[text]"_s), u"fma"_s);
+    QCOMPARE(items.queryItemValue(u"filter[subtype]"_s), u"TV"_s);
+    QVERIFY(!items.hasQueryItem(u"sort"_s));
+
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.at(0).at(1).value<QList<int>>(), (QList<int>{1, 2}));
+    QVERIFY(anime::db()->item(2));
+  }
+
+  void searchSeasonFollowsPages() {
+    const sync::SearchParams params{.year = 2024, .season = anime::SeasonName::Spring};
+    network_.respond(200, searchPage({1}, 20));
+    network_.respond(200, searchPage({2}));
+    const QSignalSpy spy{Service::instance(), &Service::searchCompleted};
+
+    Service::instance()->search(params);
+    QVERIFY(waitForReplies());
+
+    const auto& requests = network_.requests();
+    QCOMPARE(requests.size(), 2);
+    const auto first = query(requests[0]);
+    QCOMPARE(first.queryItemValue(u"filter[season]"_s), u"spring"_s);
+    QCOMPARE(first.queryItemValue(u"filter[season_year]"_s), u"2024"_s);
+    QCOMPARE(first.queryItemValue(u"sort"_s), u"-user_count"_s);
+    QCOMPARE(query(requests[1]).queryItemValue(u"page[offset]"_s), u"20"_s);
+
+    QCOMPARE(spy.count(), 2);
+    QCOMPARE(spy.at(0).at(1).value<QList<int>>(), QList<int>{1});
+    QCOMPARE(spy.at(1).at(1).value<QList<int>>(), QList<int>{2});
+  }
+
+  void searchFails() {
+    network_.respond(500, {});
+    const QSignalSpy spy{Service::instance(), &Service::searchCompleted};
+
+    Service::instance()->search({.text = u"fma"_s});
+    QVERIFY(waitForReplies());
+
+    QCOMPARE(spy.count(), 1);
+    QVERIFY(spy.at(0).at(1).value<QList<int>>().isEmpty());
+  }
+
+  void errorMessage_data() {
+    QTest::addColumn<test::FakeResponse>("response");
+    QTest::addColumn<QString>("message");
+
+    QTest::newRow("oauth") << test::FakeResponse{
+        .status = 400,
+        .body = R"({"error": "invalid_grant", "error_description": "Invalid credentials"})",
+    } << u"Invalid credentials"_s;
+    QTest::newRow("title and detail") << test::FakeResponse{
+        .status = 422,
+        .body = R"({"errors": [{"title": "Invalid", "detail": "Progress is too high"}]})",
+    } << u"Invalid: Progress is too high"_s;
+    QTest::newRow("detail") << test::FakeResponse{.status = 422,
+                                                  .body = R"({"errors": [{"detail": "Too high"}]})"}
+                            << u"Too high"_s;
+    QTest::newRow("title") << test::FakeResponse{.status = 422,
+                                                 .body = R"({"errors": [{"title": "Invalid"}]})"}
+                           << u"Invalid"_s;
+    QTest::newRow("ddos protection")
+        << test::FakeResponse{.status = 429, .headers = {{"Server", "cloudflare"}}}
+        << u"Cannot connect to server because of DDoS protection (Server: cloudflare)"_s;
+  }
+
+  void errorMessage() {
+    QFETCH(const test::FakeResponse, response);
+    QFETCH(const QString, message);
+
+    network_.respond(response);
+    const QSignalSpy spy{Service::instance(), &Service::errorOccurred};
+
+    Service::instance()->fetchAnime(1);
+    QVERIFY(waitForReplies());
+
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.at(0).at(0).toString(), message);
   }
 
   void addListEntryAlreadyInList() {

@@ -18,9 +18,13 @@
 
 #include "sync/myanimelist/myanimelist.hpp"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTest>
 #include <QUrlQuery>
+#include <optional>
 
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
@@ -36,6 +40,16 @@ using anime::list::Field;
 using sync::myanimelist::Service;
 
 namespace {
+
+QByteArray searchPage(const QList<int>& ids, const std::optional<int> nextOffset = {}) {
+  QJsonArray data;
+  for (const int id : ids) data.append(QJsonObject{{"node", QJsonObject{{"id", id}}}});
+  QJsonObject paging;
+  if (nextOffset) {
+    paging["next"] = u"https://api.myanimelist.net/v2/anime?offset=%1"_s.arg(*nextOffset);
+  }
+  return QJsonDocument{QJsonObject{{"data", data}, {"paging", paging}}}.toJson();
+}
 
 const test::FakeResponse kExpiredToken{
     .status = 401,
@@ -143,6 +157,93 @@ private slots:
     QCOMPARE(entry->watchedEpisodes, 5);
     QVERIFY(anime::db()->entry(2));
     QVERIFY(!anime::db()->entry(3));
+  }
+
+  void searchByText() {
+    const sync::SearchParams params{.text = u"fma"_s};
+    network_.respond(200, searchPage({1, 2}, 100));
+    const QSignalSpy spy{Service::instance(), &Service::searchCompleted};
+
+    Service::instance()->search(params);
+    QVERIFY(waitForReplies());
+
+    // Only season results are paged through
+    const auto& requests = network_.requests();
+    QCOMPARE(requests.size(), 1);
+    QCOMPARE(requests[0].url.path(), u"/v2/anime"_s);
+    const QUrlQuery query{requests[0].url};
+    QCOMPARE(query.queryItemValue(u"q"_s), u"fma"_s);
+    QCOMPARE(query.queryItemValue(u"offset"_s), u"0"_s);
+
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.at(0).at(1).value<QList<int>>(), (QList<int>{1, 2}));
+    QVERIFY(anime::db()->item(2));
+  }
+
+  void searchSeasonFollowsPages() {
+    const sync::SearchParams params{.year = 2024, .season = anime::SeasonName::Spring};
+    network_.respond(200, searchPage({1}, 500));
+    network_.respond(200, searchPage({2}));
+    const QSignalSpy spy{Service::instance(), &Service::searchCompleted};
+
+    Service::instance()->search(params);
+    QVERIFY(waitForReplies());
+
+    const auto& requests = network_.requests();
+    QCOMPARE(requests.size(), 2);
+    QCOMPARE(requests[0].url.path(), u"/v2/anime/season/2024/spring"_s);
+    QCOMPARE(QUrlQuery{requests[1].url}.queryItemValue(u"offset"_s), u"500"_s);
+
+    QCOMPARE(spy.count(), 2);
+    QCOMPARE(spy.at(0).at(1).value<QList<int>>(), QList<int>{1});
+    QCOMPARE(spy.at(1).at(1).value<QList<int>>(), QList<int>{2});
+  }
+
+  void searchFails() {
+    network_.respond(500, {});
+    const QSignalSpy spy{Service::instance(), &Service::searchCompleted};
+
+    Service::instance()->search({.text = u"fma"_s});
+    QVERIFY(waitForReplies());
+
+    QCOMPARE(spy.count(), 1);
+    QVERIFY(spy.at(0).at(1).value<QList<int>>().isEmpty());
+  }
+
+  void errorMessage_data() {
+    QTest::addColumn<test::FakeResponse>("response");
+    QTest::addColumn<QString>("message");
+
+    QTest::newRow("header") << test::FakeResponse{
+        .status = 401,
+        .headers = {{"WWW-Authenticate",
+                     R"(Bearer error="invalid_request", error_description="Bad request")"}},
+    } << u"Bad request"_s;
+    QTest::newRow("message and hint")
+        << test::FakeResponse{.status = 400, .body = R"({"message": "Invalid", "hint": "Why"})"}
+        << u"Invalid (Why)"_s;
+    QTest::newRow("hint") << test::FakeResponse{.status = 400, .body = R"({"hint": "Why"})"}
+                          << u"Why"_s;
+    QTest::newRow("forbidden") << test::FakeResponse{.status = 403,
+                                                     .body = R"({"error": "forbidden"})"}
+                               << u"Please set up your account via Settings."_s;
+    QTest::newRow("ddos protection")
+        << test::FakeResponse{.status = 503, .headers = {{"Server", "cloudflare"}}}
+        << u"Cannot connect to server because of DDoS protection (Server: cloudflare)"_s;
+  }
+
+  void errorMessage() {
+    QFETCH(const test::FakeResponse, response);
+    QFETCH(const QString, message);
+
+    network_.respond(response);
+    const QSignalSpy spy{Service::instance(), &Service::errorOccurred};
+
+    Service::instance()->fetchAnime(1);
+    QVERIFY(waitForReplies());
+
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.at(0).at(0).toString(), message);
   }
 
   void updateListEntry() {
