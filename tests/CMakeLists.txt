@@ -18,3 +18,5 @@ target_link_libraries(taiga-test-utils PUBLIC
 	taiga-config
 	taiga-core
 )
+
+taiga_add_test(media/anime_db LIBS taiga-media taiga-resources)
