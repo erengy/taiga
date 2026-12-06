@@ -41,6 +41,7 @@ taiga_add_test(app/migration
 )
 taiga_add_test(base/chrono LIBS taiga-base)
 taiga_add_test(base/file LIBS taiga-base)
+taiga_add_test(base/log LIBS taiga-base)
 taiga_add_test(base/settings LIBS taiga-base)
 taiga_add_test(base/string LIBS taiga-base)
 taiga_add_test(base/xml LIBS taiga-base)
