@@ -135,16 +135,14 @@ int estimateLastAiredEpisodeNumber(const Details& item) {
   // To compensate for the fact that we don't know the airing hour,
   // we subtract one more day.
   const auto days = dateInJapan() - item.dateStarted - std::chrono::days{1};
-  const auto weeks = std::chrono::duration_cast<std::chrono::weeks>(days);
-  if (weeks.count() < 0) return 0;
+  if (days.count() < 0) return 0;
+  const auto weeks = std::chrono::floor<std::chrono::weeks>(days).count();
 
-  if (!item.episodeCount || weeks.count() < item.episodeCount) {
-    if (weeks.count() < 13) {  // Not reliable for longer series
-      return weeks.count() + 1;
-    }
-  }
+  const bool isCountKnown = item.episodeCount > 0 && item.episodeCount < kMaxEpisodeCount;
+  if (isCountKnown && weeks >= item.episodeCount) return item.episodeCount;
 
-  return item.episodeCount;
+  // Not reliable for longer series
+  return weeks < 13 ? static_cast<int>(weeks) + 1 : 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
