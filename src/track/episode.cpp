@@ -44,10 +44,9 @@ void Episode::setAnimeId(int id) {
 std::optional<std::pair<int, int>> Episode::episodeNumberRange() const {
   const auto numbers = elements(anitomy::ElementKind::Episode);
   if (numbers.empty()) return std::nullopt;
-  // @TODO: `toInt` returns 0 for non-numeric values (e.g. `4a`, `7.5`).
-  // v1 used to truncate (e.g. `4`, `7`) and special-case fractional episodes
-  // to avoid colliding with integer episode numbers.
-  return std::pair{toInt(numbers.front()), toInt(numbers.back())};
+  // Truncated as in v1 (e.g. `4` for `4a`). Parsing moves fractional episodes (e.g. `7.5`) into
+  // the title, see `moveFractionalEpisodeToTitle`.
+  return std::pair{toLeadingInt(numbers.front()), toLeadingInt(numbers.back())};
 }
 
 void Episode::setEpisodeNumberRange(const std::pair<int, int>& range) {

@@ -33,6 +33,7 @@ void removeHtmlTags(QString& str);
 QString& replaceWholeWord(QString& str, const QString& before, const QString& after);
 
 int toInt(const std::string& value);
+int toLeadingInt(const std::string& value);
 std::string toStdString(const QString& s);
 QStringList toStringList(const std::vector<std::string>& list);
 std::vector<std::string> toVector(const QStringList& list);

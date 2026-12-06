@@ -19,6 +19,7 @@
 #include "string.hpp"
 
 #include <QRegularExpression>
+#include <charconv>
 #include <nstd/string.hpp>
 #include <ranges>
 
@@ -63,6 +64,12 @@ QString& replaceWholeWord(QString& str, const QString& before, const QString& af
 [[nodiscard]] int toInt(const std::string& value) {
   return QString::fromStdString(value).toInt();
 };
+
+[[nodiscard]] int toLeadingInt(const std::string& value) {
+  int number = 0;
+  std::from_chars(value.data(), value.data() + value.size(), number);
+  return number;
+}
 
 [[nodiscard]] std::string toStdString(const QString& s) {
   return s.toStdString();

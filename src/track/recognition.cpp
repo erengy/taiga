@@ -20,6 +20,7 @@
 
 #include <QFileInfo>
 #include <anitomy.hpp>
+#include <format>
 #include <utility>
 
 #include "base/string.hpp"
@@ -41,6 +42,18 @@ QString formatEpisodeRange(const std::pair<int, int>& range) {
   return QString::number(range.first);
 }
 
+// A fractional episode (e.g. `7.5`) is usually a recap or a special. Until relations can redirect
+// them, they're moved into the title (e.g. `Title Episode 7.5`).
+void moveFractionalEpisodeToTitle(Episode& episode) {
+  const auto title = episode.element(anitomy::ElementKind::Title);
+  const auto number = episode.element(anitomy::ElementKind::Episode);
+  if (title.empty() || !number.contains('.')) return;
+
+  episode.removeElements(anitomy::ElementKind::Title);
+  episode.addElement(anitomy::ElementKind::Title, std::format("{} Episode {}", title, number));
+  episode.removeElements(anitomy::ElementKind::Episode);
+}
+
 }  // namespace
 
 Episode parse(std::string_view input, const anitomy::Options options) {
@@ -48,6 +61,7 @@ Episode parse(std::string_view input, const anitomy::Options options) {
 
   auto elements = anitomy::parse(input, options);
   episode.setElements(elements);
+  moveFractionalEpisodeToTitle(episode);
 
   return episode;
 }
@@ -65,6 +79,7 @@ Episode parseFileInfo(const QFileInfo& info, const anitomy::Options options) {
     if (!parsed.season.empty() && !episode.contains(anitomy::ElementKind::Season)) {
       episode.addElement(anitomy::ElementKind::Season, parsed.season);
     }
+    moveFractionalEpisodeToTitle(episode);
   }
 
   return episode;

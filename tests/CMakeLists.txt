@@ -20,3 +20,5 @@ target_link_libraries(taiga-test-utils PUBLIC
 )
 
 taiga_add_test(media/anime_db LIBS taiga-media taiga-resources)
+taiga_add_test(track/episode LIBS taiga-track)
+taiga_add_test(track/recognition LIBS taiga-track)
