@@ -30,6 +30,21 @@
 
 namespace track::media {
 
+struct PlayerWindow {
+  anisthesia::Player player;
+  void* handle = nullptr;
+  anisthesia::Media media;
+};
+
+struct DetectedMedia {
+  PlayerWindow window;
+  Episode episode;
+  std::optional<std::string> file;
+};
+
+std::optional<DetectedMedia> detectMedia(std::vector<PlayerWindow> windows,
+                                         const void* previousHandle);
+
 class Detection final : public QObject {
   Q_OBJECT
   Q_DISABLE_COPY_MOVE(Detection)

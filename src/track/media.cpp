@@ -21,6 +21,7 @@
 #include <QCoreApplication>
 #include <algorithm>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
@@ -49,14 +50,17 @@ struct ResolvedMedia {
 };
 
 #ifdef Q_OS_WINDOWS
-anisthesia::Media flattenMedia(const anisthesia::win::Result& result) {
-  anisthesia::Media media;
+PlayerWindow toPlayerWindow(const anisthesia::win::Result& result) {
+  PlayerWindow window{
+      .player = result.player,
+      .handle = result.window.handle,
+  };
 
   for (const auto& item : result.media) {
-    media.information.append_range(item.information);
+    window.media.information.append_range(item.information);
   }
 
-  return media;
+  return window;
 }
 #endif
 
@@ -109,6 +113,28 @@ std::optional<ResolvedMedia> resolveMedia(const MediaFields& fields) {
 }
 
 }  // namespace
+
+std::optional<DetectedMedia> detectMedia(std::vector<PlayerWindow> windows,
+                                         const void* previousHandle) {
+  if (previousHandle) {
+    std::ranges::stable_partition(windows, [previousHandle](const PlayerWindow& window) {
+      return window.handle == previousHandle;
+    });
+  }
+
+  for (auto& window : windows) {
+    auto resolved = resolveMedia(extractMediaFields(window.media));
+    if (!resolved) continue;
+
+    return DetectedMedia{
+        .window = std::move(window),
+        .episode = std::move(resolved->episode),
+        .file = std::move(resolved->file),
+    };
+  }
+
+  return std::nullopt;
+}
 
 Detection::Detection(QObject* parent) : QObject(parent) {
   pollTimer_ = new QTimer(this);
@@ -173,37 +199,30 @@ void Detection::poll() {
     return;
   }
 
-  // Check the previous window first if its episode was identified, so that it stays detected
-  if (isMediaIdentified()) {
-    const auto isPrevious = [this](const anisthesia::win::Result& result) {
-      return result.window.handle == currentWindowHandle_;
-    };
-    std::ranges::stable_partition(results, isPrevious);
-  }
+  auto windows = results | std::views::transform(toPlayerWindow) | std::ranges::to<std::vector>();
 
-  for (const auto& result : results) {
-    auto media = flattenMedia(result);
+  // The previous window stays detected only if its episode was identified
+  const void* previousHandle = isMediaIdentified() ? currentWindowHandle_ : nullptr;
+  auto detected = detectMedia(std::move(windows), previousHandle);
 
-    auto resolved = resolveMedia(extractMediaFields(media));
-    if (!resolved) continue;
-
-    currentPlayer_ = result.player;
-    currentMedia_ = std::move(media);
-    currentWindowHandle_ = result.window.handle;
-    currentFile_ = std::move(resolved->file);
-    auto& episode = resolved->episode;
-
-    const auto animeId = track::recognition::identify(episode);
-    episode.setAnimeId(animeId);
-
-    if (hasEpisodeChanged(episode)) {
-      currentEpisode_ = episode;
-      emit currentEpisodeChanged(episode);
-    }
+  if (!detected) {
+    reset();
     return;
   }
 
-  reset();
+  currentPlayer_ = std::move(detected->window.player);
+  currentMedia_ = std::move(detected->window.media);
+  currentWindowHandle_ = detected->window.handle;
+  currentFile_ = std::move(detected->file);
+  auto& episode = detected->episode;
+
+  const auto animeId = track::recognition::identify(episode);
+  episode.setAnimeId(animeId);
+
+  if (hasEpisodeChanged(episode)) {
+    currentEpisode_ = episode;
+    emit currentEpisodeChanged(episode);
+  }
 #endif
 }
 
