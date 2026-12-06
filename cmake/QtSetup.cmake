@@ -15,6 +15,10 @@ find_package(Qt6 REQUIRED COMPONENTS
 	Widgets
 )
 
+if (NOT TARGET Qt6::QWebpPlugin)
+	message(FATAL_ERROR "Qt Image Formats module (qtimageformats) is required")
+endif()
+
 qt_standard_project_setup(
 	REQUIRES 6.10
 )
