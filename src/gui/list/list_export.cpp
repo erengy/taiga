@@ -31,6 +31,7 @@
 #include "media/anime.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
+#include "media/anime_utils.hpp"
 #include "sync/myanimelist/myanimelist_utils.hpp"
 #include "sync/queue.hpp"
 #include "taiga/accounts.hpp"
@@ -38,13 +39,32 @@
 
 namespace gui {
 
+namespace {
+
+struct ExportedEntry {
+  const Anime& item;
+  const ListEntry& entry;
+};
+
+std::vector<ExportedEntry> exportedEntries() {
+  std::vector<ExportedEntry> entries;
+  for (const auto& entry : anime::db()->entries()) {
+    if (entry.pendingDelete) continue;
+    if (const auto* item = anime::db()->item(entry.animeId)) {
+      entries.emplace_back(*item, entry);
+    }
+  }
+  return entries;
+}
+
+}  // namespace
+
 bool exportAsMarkdown(const std::string& path) {
   std::map<anime::list::Status, std::vector<std::string>> statusLists;
 
-  for (const auto& entry : anime::db()->entries()) {
-    const auto item = anime::db()->item(entry.animeId);
-    const auto line =
-        std::format("{} ({}/{})", item->titles.romaji, entry.watchedEpisodes, item->episodeCount);
+  for (const auto& [item, entry] : exportedEntries()) {
+    const auto line = std::format("{} ({}/{})", anime::preferredTitle(item), entry.watchedEpisodes,
+                                  formatNumber(item.episodeCount, u"?"_s).toStdString());
     statusLists[entry.status].push_back(line);
   }
 
@@ -119,8 +139,10 @@ bool exportAsXml(const std::string& path) {
 
   xml.writeStartElement("myanimelist");
 
+  const auto entries = exportedEntries();
+
   std::map<anime::list::Status, int> statusCounts;
-  for (const auto& entry : anime::db()->entries()) {
+  for (const auto& [item, entry] : entries) {
     ++statusCounts[entry.status];
   }
 
@@ -128,7 +150,7 @@ bool exportAsXml(const std::string& path) {
   xml.writeNumberElement("user_id", 0);
   xml.writeTextElement("user_name", taiga::accounts()->myanimelistUsername());
   xml.writeNumberElement("user_export_type", 1);  // anime
-  xml.writeNumberElement("user_total_anime", anime::db()->entries().count());
+  xml.writeNumberElement("user_total_anime", static_cast<int>(entries.size()));
   xml.writeNumberElement("user_total_watching", statusCounts[anime::list::Status::Watching]);
   xml.writeNumberElement("user_total_completed", statusCounts[anime::list::Status::Completed]);
   xml.writeNumberElement("user_total_onhold", statusCounts[anime::list::Status::OnHold]);
@@ -136,13 +158,12 @@ bool exportAsXml(const std::string& path) {
   xml.writeNumberElement("user_total_plantowatch", statusCounts[anime::list::Status::PlanToWatch]);
   xml.writeEndElement();  // myinfo
 
-  for (const auto& entry : anime::db()->entries()) {
-    const auto item = anime::db()->item(entry.animeId);
+  for (const auto& [item, entry] : entries) {
     xml.writeStartElement("anime");
-    xml.writeNumberElement("series_animedb_id", item->id);  // @TODO: pass actual MAL ID
-    xml.writeTextElement("series_title", item->titles.romaji);
-    xml.writeTextElement("series_type", formatSeriesType(item->type));
-    xml.writeNumberElement("series_episodes", item->episodeCount);
+    xml.writeNumberElement("series_animedb_id", item.id);  // @TODO: pass actual MAL ID
+    xml.writeTextElement("series_title", item.titles.romaji);
+    xml.writeTextElement("series_type", formatSeriesType(item.type));
+    xml.writeNumberElement("series_episodes", std::max(item.episodeCount, 0));
     xml.writeNumberElement("my_id", 0);
     xml.writeNumberElement("my_watched_episodes", entry.watchedEpisodes);
     xml.writeTextElement("my_start_date", entry.dateStarted.toString());
