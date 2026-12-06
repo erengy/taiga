@@ -34,7 +34,7 @@ QString joinStrings(const std::vector<std::string>& list, QString placeholder) {
 }
 
 void removeHtmlTags(QString& str) {
-  static const QRegularExpression re{"<[a-z/]+>"};
+  static const QRegularExpression re{"<[^<>]+>"};
   str.remove(re);
 }
 
