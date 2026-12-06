@@ -11,7 +11,6 @@ add_subdirectory(compat)
 add_subdirectory(sync)
 add_subdirectory(track)
 add_subdirectory(share)
-add_subdirectory(settings)
 add_subdirectory(gui)
 add_subdirectory(resources)
 
@@ -20,8 +19,6 @@ add_executable(taiga)
 target_sources(taiga PRIVATE
 	app/application.cpp
 	app/application.hpp
-	app/configure.cpp
-	app/configure.hpp
 	app/migration.cpp
 	app/migration.hpp
 
@@ -38,7 +35,6 @@ target_link_libraries(taiga PRIVATE
 	taiga-config
 	taiga-gui
 	taiga-resources
-	taiga-settings
 	taiga-share
 )
 

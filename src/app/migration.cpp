@@ -30,10 +30,14 @@
 #include "media/anime_history.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_list_utils.hpp"
-#include "settings/settings.hpp"
+#include "media/settings.hpp"
+#include "share/settings.hpp"
 #include "sync/list_updates.hpp"
+#include "sync/settings.hpp"
 #include "taiga/accounts.hpp"
 #include "taiga/path.hpp"
+#include "taiga/settings.hpp"
+#include "track/settings.hpp"
 #include "track/update_trigger.hpp"
 
 namespace app {
@@ -41,7 +45,7 @@ namespace app {
 namespace {
 
 std::string userPath(std::string_view fileName) {
-  const auto service = settings::get()->syncService();
+  const auto service = sync::settings::service();
   return std::format("{}/v1/user/{}@{}/{}", taiga::getDataPath(),
                      taiga::accounts()->serviceUsername(service), service, fileName);
 }
@@ -52,31 +56,29 @@ void migrateSettingsFromV1() {
   const auto path = std::format("{}/v1/settings.xml", taiga::getDataPath());
   const auto v1 = compat::v1::readSettings(path);
 
-  const auto& settings = *settings::get();
-
-  if (v1.appTitleLanguage) settings.setAppTitleLanguage(*v1.appTitleLanguage);
-  if (v1.detectionInterval) settings.setDetectionInterval(*v1.detectionInterval);
-  if (v1.disabledPlayers) settings.setDisabledPlayers(*v1.disabledPlayers);
-  if (v1.discordEnabled) settings.setDiscordEnabled(*v1.discordEnabled);
-  if (v1.libraryFolders) settings.setLibraryFolders(*v1.libraryFolders);
-  if (v1.proxyType) settings.setProxyType(*v1.proxyType);
-  if (v1.proxyHost) settings.setProxyHost(*v1.proxyHost);
-  if (v1.proxyPort) settings.setProxyPort(*v1.proxyPort);
-  if (v1.proxyUsername) settings.setProxyUsername(*v1.proxyUsername);
-  if (v1.proxyPassword) settings.setProxyPassword(*v1.proxyPassword);
-  if (v1.sharingEnabled) settings.setSharingEnabled(*v1.sharingEnabled);
+  if (v1.appTitleLanguage) anime::settings::setTitleLanguage(*v1.appTitleLanguage);
+  if (v1.detectionInterval) track::settings::setDetectionInterval(*v1.detectionInterval);
+  if (v1.disabledPlayers) track::settings::setDisabledPlayers(*v1.disabledPlayers);
+  if (v1.discordEnabled) share::settings::setDiscordEnabled(*v1.discordEnabled);
+  if (v1.libraryFolders) track::settings::setLibraryFolders(*v1.libraryFolders);
+  if (v1.proxyType) taiga::settings::setProxyType(*v1.proxyType);
+  if (v1.proxyHost) taiga::settings::setProxyHost(*v1.proxyHost);
+  if (v1.proxyPort) taiga::settings::setProxyPort(*v1.proxyPort);
+  if (v1.proxyUsername) taiga::settings::setProxyUsername(*v1.proxyUsername);
+  if (v1.proxyPassword) taiga::settings::setProxyPassword(*v1.proxyPassword);
+  if (v1.sharingEnabled) share::settings::setEnabled(*v1.sharingEnabled);
   if (v1.streamingDetectionEnabled) {
-    settings.setStreamingDetectionEnabled(*v1.streamingDetectionEnabled);
+    track::settings::setStreamingDetectionEnabled(*v1.streamingDetectionEnabled);
   }
-  if (v1.syncService) settings.setSyncService(*v1.syncService);
-  if (v1.updateDelay) settings.setUpdateDelay(*v1.updateDelay);
-  if (v1.updateLibraryOnly) settings.setUpdateLibraryOnly(*v1.updateLibraryOnly);
+  if (v1.syncService) sync::settings::setService(*v1.syncService);
+  if (v1.updateDelay) track::settings::setUpdateDelay(*v1.updateDelay);
+  if (v1.updateLibraryOnly) track::settings::setUpdateLibraryOnly(*v1.updateLibraryOnly);
   if (v1.updatePauseWhenUnfocused) {
-    settings.setUpdatePauseWhenUnfocused(*v1.updatePauseWhenUnfocused);
+    track::settings::setUpdatePauseWhenUnfocused(*v1.updatePauseWhenUnfocused);
   }
   if (v1.updateOnPlayerClose) {
-    settings.setUpdateTrigger(*v1.updateOnPlayerClose ? track::UpdateTrigger::OnPlayerClose
-                                                      : track::UpdateTrigger::AfterDelay);
+    track::settings::setUpdateTrigger(*v1.updateOnPlayerClose ? track::UpdateTrigger::OnPlayerClose
+                                                              : track::UpdateTrigger::AfterDelay);
   }
 
   const auto& accounts = *taiga::accounts();

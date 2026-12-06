@@ -29,6 +29,7 @@
 #include "media/anime_db.hpp"
 #include "media/anime_list_utils.hpp"
 #include "sync/service.hpp"
+#include "sync/settings.hpp"
 
 namespace sync {
 
@@ -209,12 +210,8 @@ void Queue::reconcile(const int animeId, const ListEntry* remote) {
   }
 }
 
-void Queue::setOptions(const Options& options) {
-  options_ = options;
-}
-
 void Queue::processAutomatically() {
-  if (!options_.enabled) return;
+  if (!settings::enabled()) return;
   if (!isUserAuthenticated() && !willAuthenticate()) return;
 
   process();

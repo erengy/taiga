@@ -40,6 +40,8 @@ target_sources(taiga-sync PRIVATE
 	queue.hpp
 	service.cpp
 	service.hpp
+	settings.cpp
+	settings.hpp
 )
 
 target_link_libraries(taiga-sync PUBLIC

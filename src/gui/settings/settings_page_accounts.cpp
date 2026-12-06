@@ -32,12 +32,12 @@
 #include <string>
 
 #include "base/string.hpp"
-#include "settings/settings.hpp"
 #include "sync/anilist/anilist.hpp"
 #include "sync/anilist/anilist_utils.hpp"
 #include "sync/myanimelist/myanimelist.hpp"
 #include "sync/myanimelist/myanimelist_utils.hpp"
 #include "sync/service.hpp"
+#include "sync/settings.hpp"
 #include "taiga/accounts.hpp"
 #include "ui_settings_dialog.h"
 
@@ -78,11 +78,11 @@ SettingsPageAccounts::SettingsPageAccounts(Ui::SettingsDialog* ui, QDialog* dial
 }
 
 void SettingsPageAccounts::load() {
-  const auto slug = QString::fromStdString(settings::get()->syncService());
+  const auto slug = QString::fromStdString(sync::settings::service());
   ui_->serviceComboBox->setCurrentIndex(std::max(0, ui_->serviceComboBox->findData(slug)));
   updateVisibleGroup();
 
-  ui_->syncEnabledCheckBox->setChecked(settings::get()->syncEnabled());
+  ui_->syncEnabledCheckBox->setChecked(sync::settings::enabled());
 
   const auto& accounts = *taiga::accounts();
 
@@ -98,8 +98,8 @@ void SettingsPageAccounts::load() {
 }
 
 void SettingsPageAccounts::apply() const {
-  settings::get()->setSyncService(ui_->serviceComboBox->currentData().toString().toStdString());
-  settings::get()->setSyncEnabled(ui_->syncEnabledCheckBox->isChecked());
+  sync::settings::setService(ui_->serviceComboBox->currentData().toString().toStdString());
+  sync::settings::setEnabled(ui_->syncEnabledCheckBox->isChecked());
 
   auto& accounts = *taiga::accounts();
 

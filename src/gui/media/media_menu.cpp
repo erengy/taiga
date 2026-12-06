@@ -45,12 +45,12 @@
 #include "media/anime_list.hpp"
 #include "media/anime_list_utils.hpp"
 #include "media/anime_utils.hpp"
-#include "settings/settings.hpp"
 #include "sync/list_updates.hpp"
 #include "sync/service.hpp"
 #include "track/media.hpp"
 #include "track/play.hpp"
 #include "track/scanner.hpp"
+#include "track/settings.hpp"
 
 namespace gui {
 
@@ -139,7 +139,7 @@ void MediaMenu::copyLinks() const {
 void MediaMenu::copyTitles() const {
   QList<QString> titles;
   for (const auto& item : items_) {
-    titles.push_back(QString::fromStdString(preferredTitle(item)));
+    titles.push_back(QString::fromStdString(anime::preferredTitle(item)));
   }
   QGuiApplication::clipboard()->setText(titles.join("\n"));
 }
@@ -223,10 +223,8 @@ void MediaMenu::matchNowPlaying() const {
 void MediaMenu::openFolder() const {
   const auto& item = items_.front();
 
-  const auto libraryFolders = settings::get()->libraryFolders();
-
-  for (const auto& path : libraryFolders) {
-    const auto folder = track::findFolder(QString::fromStdString(path), item.id, libraryFolders);
+  for (const auto& path : track::settings::libraryFolders()) {
+    const auto folder = track::findFolder(QString::fromStdString(path), item.id);
     if (folder) {
       qDebug() << "Found folder:" << *folder;
       QDesktopServices::openUrl(QUrl::fromLocalFile(*folder));
@@ -235,20 +233,20 @@ void MediaMenu::openFolder() const {
   }
 
   QMessageBox::information(nullptr, tr("Open Folder"),
-                           tr("Could not find folder for %1.").arg(preferredTitle(item)));
+                           tr("Could not find folder for %1.").arg(anime::preferredTitle(item)));
 }
 
 void MediaMenu::playEpisode(int number) const {
   const auto& item = items_.front();
 
-  if (track::playEpisode(item.id, number, settings::get()->libraryFolders())) {
+  if (track::playEpisode(item.id, number)) {
     mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
     return;
   }
 
   mainWindow()->statusBarController()->showMessage({
       .source = StatusBarController::Source::Playback,
-      .text = tr("Could not find episode #%1 (%2).").arg(number).arg(preferredTitle(item)),
+      .text = tr("Could not find episode #%1 (%2).").arg(number).arg(anime::preferredTitle(item)),
       .spin = false,
   });
 }
@@ -262,14 +260,14 @@ void MediaMenu::playRandomEpisode() const {
     return;
   }
 
-  if (track::playEpisode(item.id, *number, settings::get()->libraryFolders())) {
+  if (track::playEpisode(item.id, *number)) {
     mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
     return;
   }
 
   mainWindow()->statusBarController()->showMessage({
       .source = StatusBarController::Source::Playback,
-      .text = tr("Could not find episode #%1 (%2).").arg(*number).arg(preferredTitle(item)),
+      .text = tr("Could not find episode #%1 (%2).").arg(*number).arg(anime::preferredTitle(item)),
       .spin = false,
   });
 }
@@ -283,7 +281,7 @@ void MediaMenu::refresh() const {
 void MediaMenu::removeFromList() const {
   QList<QString> titles;
   for (const auto& item : items_) {
-    titles.push_back(u"<li>%1</li>"_s.arg(preferredTitle(item)));
+    titles.push_back(u"<li>%1</li>"_s.arg(anime::preferredTitle(item)));
   }
 
   if (confirm(dialogParent(parentWidget()),
@@ -298,13 +296,13 @@ void MediaMenu::removeFromList() const {
 void MediaMenu::search() const {
   const auto& item = items_.front();
   mainWindow()->navigateTo(MainWindowPage::Search);
-  mainWindow()->searchBox()->setText(QString::fromStdString(preferredTitle(item)));
+  mainWindow()->searchBox()->setText(QString::fromStdString(anime::preferredTitle(item)));
 }
 
 void MediaMenu::searchAniDB() const {
   for (const auto& item : items_) {
     QUrl url{"https://anidb.net/anime/"};
-    url.setQuery({{"adb.search", QString::fromStdString(preferredTitle(item))}});
+    url.setQuery({{"adb.search", QString::fromStdString(anime::preferredTitle(item))}});
     QDesktopServices::openUrl(url);
   }
 }
@@ -316,7 +314,7 @@ void MediaMenu::searchAniList() const {
       QDesktopServices::openUrl(url);
     } else {
       QUrl url{"https://anilist.co/search/anime"};
-      QUrlQuery query{{"search", QString::fromStdString(preferredTitle(item))}};
+      QUrlQuery query{{"search", QString::fromStdString(anime::preferredTitle(item))}};
       if (anime::isNsfw(item)) query.addQueryItem("adult", "true");
       url.setQuery(query);
       QDesktopServices::openUrl(url);
@@ -327,7 +325,7 @@ void MediaMenu::searchAniList() const {
 void MediaMenu::searchANN() const {
   for (const auto& item : items_) {
     QUrl url{"https://www.animenewsnetwork.com/search"};
-    url.setQuery({{"q", QString::fromStdString(preferredTitle(item))}});
+    url.setQuery({{"q", QString::fromStdString(anime::preferredTitle(item))}});
     QDesktopServices::openUrl(url);
   }
 }
@@ -339,7 +337,7 @@ void MediaMenu::searchKitsu() const {
       QDesktopServices::openUrl(url);
     } else {
       QUrl url{"https://kitsu.app/anime"};
-      url.setQuery({{"text", QString::fromStdString(preferredTitle(item))}});
+      url.setQuery({{"text", QString::fromStdString(anime::preferredTitle(item))}});
       QDesktopServices::openUrl(url);
     }
   }
@@ -352,7 +350,7 @@ void MediaMenu::searchMyAnimeList() const {
       QDesktopServices::openUrl(url);
     } else {
       QUrl url{"https://myanimelist.net/anime.php"};
-      url.setQuery({{"q", QString::fromStdString(preferredTitle(item))}});
+      url.setQuery({{"q", QString::fromStdString(anime::preferredTitle(item))}});
       QDesktopServices::openUrl(url);
     }
   }
@@ -361,7 +359,7 @@ void MediaMenu::searchMyAnimeList() const {
 void MediaMenu::searchReddit() const {
   for (const auto& item : items_) {
     QUrl url{"https://www.reddit.com/search"};
-    const auto title = QString::fromStdString(preferredTitle(item));
+    const auto title = QString::fromStdString(anime::preferredTitle(item));
     url.setQuery({
         {"q", u"subreddit:anime title:%1 episode discussion"_s.arg(title)},
         {"sort", "new"},
@@ -373,7 +371,7 @@ void MediaMenu::searchReddit() const {
 void MediaMenu::searchWikipedia() const {
   for (const auto& item : items_) {
     QUrl url{"https://en.wikipedia.org/wiki/Special:Search"};
-    url.setQuery({{"search", QString::fromStdString(preferredTitle(item))}});
+    url.setQuery({{"search", QString::fromStdString(anime::preferredTitle(item))}});
     QDesktopServices::openUrl(url);
   }
 }
@@ -385,7 +383,7 @@ void MediaMenu::searchYouTube() const {
       QDesktopServices::openUrl(url);
     } else {
       QUrl url{"https://www.youtube.com/results"};
-      url.setQuery({{"search_query", QString::fromStdString(preferredTitle(item))}});
+      url.setQuery({{"search_query", QString::fromStdString(anime::preferredTitle(item))}});
       QDesktopServices::openUrl(url);
     }
   }
@@ -441,7 +439,7 @@ void MediaMenu::startNewRewatch() const {
 void MediaMenu::torrents() const {
   const auto& item = items_.front();
   mainWindow()->navigateTo(MainWindowPage::Torrents);
-  mainWindow()->searchBox()->setText(QString::fromStdString(preferredTitle(item)));
+  mainWindow()->searchBox()->setText(QString::fromStdString(anime::preferredTitle(item)));
 }
 
 void MediaMenu::viewDetails() const {

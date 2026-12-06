@@ -38,14 +38,6 @@ public:
   using media_t = anisthesia::Media;
   using player_t = anisthesia::Player;
 
-  struct Options {
-    bool enabled = false;
-    std::chrono::milliseconds interval{0};
-    bool streamingEnabled = false;
-    std::vector<std::string> disabledPlayers;
-    std::vector<std::string> libraryFolders;
-  };
-
   Detection(QObject* parent);
 
   const std::optional<Episode> getCurrentEpisode() const;
@@ -54,9 +46,6 @@ public:
   const std::optional<player_t> getCurrentPlayer() const;
 
   bool init();
-
-  // Polling restarts if it's enabled or disabled, or its interval changes.
-  void setOptions(Options options);
 
   bool isEnabled() const;
 
@@ -80,7 +69,6 @@ private:
   std::optional<player_t> currentPlayer_;
   void* currentWindowHandle_ = nullptr;
   std::vector<player_t> players_;
-  Options options_;
 
   QTimer* pollTimer_;
 };

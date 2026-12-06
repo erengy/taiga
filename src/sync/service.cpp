@@ -31,6 +31,7 @@
 #include "sync/myanimelist/myanimelist.hpp"
 #include "sync/myanimelist/myanimelist_utils.hpp"
 #include "sync/queue.hpp"
+#include "sync/settings.hpp"
 #include "taiga/accounts.hpp"
 #include "taiga/network.hpp"
 
@@ -73,21 +74,8 @@ void Service::onAuthenticationCompleted(bool authenticated) {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-namespace {
-
-ServiceId& currentServiceIdRef() {
-  static ServiceId instance = ServiceId::Unknown;
-  return instance;
-}
-
-}  // namespace
-
 ServiceId currentServiceId() {
-  return currentServiceIdRef();
-}
-
-void setCurrentServiceId(const ServiceId serviceId) {
-  currentServiceIdRef() = serviceId;
+  return serviceIdFromSlug(QString::fromStdString(settings::service()));
 }
 
 ServiceId serviceIdFromSlug(const QString& slug) {

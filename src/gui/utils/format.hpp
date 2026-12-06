@@ -34,7 +34,6 @@ class FuzzyDate;
 
 namespace anime {
 
-struct Details;
 enum class SeasonName;
 enum class Status;
 enum class Type;
@@ -75,8 +74,5 @@ QString formatStatus(const anime::Status value);
 QString formatType(const anime::Type value);
 
 QString formatListStatus(const anime::list::Status value);
-
-// Title in the language chosen in settings, unless the user set a display title.
-std::string preferredTitle(const anime::Details& item);
 
 }  // namespace gui

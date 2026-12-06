@@ -14,6 +14,8 @@ target_sources(taiga-media PRIVATE
 	anime_utils.cpp
 	anime_utils.hpp
 	anime.hpp
+	settings.cpp
+	settings.hpp
 )
 
 target_link_libraries(taiga-media PUBLIC

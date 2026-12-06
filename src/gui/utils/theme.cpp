@@ -26,8 +26,9 @@
 #include "base/file.hpp"
 #include "base/log.hpp"
 #include "base/string.hpp"
+#include "gui/settings/settings.hpp"
 #include "gui/utils/svg_icon_engine.hpp"
-#include "settings/settings.hpp"
+#include "taiga/settings_store.hpp"
 
 namespace gui {
 
@@ -129,15 +130,13 @@ const QIcon& Theme::getIcon(const QString& key, const QString& extension, bool u
 }
 
 void Theme::initStyle() {
-  qApp->styleHints()->setColorScheme(settings::get()->appColorScheme());
-  connect(settings::get(), &settings::Settings::changed, this, [](const QSet<QString>& keys) {
-    if (keys.contains(settings::Key::kAppColorScheme)) {
-      qApp->styleHints()->setColorScheme(settings::get()->appColorScheme());
-    }
+  qApp->styleHints()->setColorScheme(gui::settings::colorScheme());
+  taiga::settingsStore()->observe(this, {gui::settings::kColorScheme}, [] {
+    qApp->styleHints()->setColorScheme(gui::settings::colorScheme());
   });
 
-  const auto style = QString::fromStdString(settings::get()->appStyle());
-  if (style.compare(settings::Settings::kAppStyleSystem, Qt::CaseInsensitive) != 0) {
+  const auto style = QString::fromStdString(gui::settings::style());
+  if (style.compare(gui::settings::kStyleSystem, Qt::CaseInsensitive) != 0) {
     qApp->setStyle(style);
   }
 

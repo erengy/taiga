@@ -27,21 +27,21 @@
 #include <chrono>
 #include <format>
 
-#include "app/configure.hpp"
 #include "app/migration.hpp"
 #include "base/log.hpp"
 #include "base/string.hpp"
 #include "gui/main/main_window.hpp"
+#include "gui/settings/settings.hpp"
 #include "gui/utils/image_provider.hpp"
 #include "gui/utils/theme.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_history.hpp"
-#include "settings/settings.hpp"
 #include "share/discord.hpp"
 #include "share/http.hpp"
 #include "sync/queue.hpp"
 #include "taiga/config.h"
 #include "taiga/path.hpp"
+#include "taiga/settings_store.hpp"
 #include "taiga/version.hpp"
 #include "track/media.hpp"
 #include "track/update_session.hpp"
@@ -85,11 +85,10 @@ int Application::run() {
   connect(&localServer_, &QLocalServer::newConnection, this, &Application::onNewConnection);
   localServer_.listen(TAIGA_APP_NAME);
 
-  if (!settings::get()->exists()) {
+  if (!taiga::settingsStore()->exists()) {
     app::migrateSettingsFromV1();
   }
-  settings::get()->init();
-  app::configure();
+  taiga::settingsStore()->setValue("meta.version", version);
 
   // History and queue use the database's connection, so init it first.
   const bool databaseExists = anime::db()->exists();
@@ -124,7 +123,7 @@ int Application::run() {
   window_ = new gui::MainWindow();
   window_->init();
 
-  if (!(settings::get()->appStartInTray() && window_->canHideToTray())) {
+  if (!(gui::settings::startInTray() && window_->canHideToTray())) {
     showMainWindow();
   }
 

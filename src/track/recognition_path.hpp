@@ -30,7 +30,6 @@ struct PathInfo {
   std::string season;
 };
 
-PathInfo parseParentDirectories(const QFileInfo& info,
-                                const std::vector<std::string>& libraryFolders);
+PathInfo parseParentDirectories(const QFileInfo& info);
 
 }  // namespace track::recognition

@@ -36,8 +36,9 @@
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_utils.hpp"
-#include "settings/settings.hpp"
+#include "media/settings.hpp"
 #include "sync/service.hpp"
+#include "taiga/settings_store.hpp"
 #include "track/episode.hpp"
 #include "track/media.hpp"
 #include "track/update_session.hpp"
@@ -251,9 +252,7 @@ NowPlayingWidget::NowPlayingWidget(QWidget* parent) : QFrame(parent) {
   connect(imageProvider(), &ImageProvider::posterChanged, this, [this](const int id) {
     if (anime_ && anime_->id == id) refresh();
   });
-  connect(settings::get(), &settings::Settings::changed, this, [this](const QSet<QString>& keys) {
-    if (keys.contains(settings::Key::kAppTitleLanguage)) refresh();
-  });
+  taiga::settingsStore()->observe(this, {anime::settings::kTitleLanguage}, [this] { refresh(); });
   connect(track::updateSession(), &track::UpdateSession::stateChanged, this, [this]() {
     refresh();
     updateVisibility();
@@ -320,7 +319,7 @@ void NowPlayingWidget::refresh() {
   }
 
   const auto title =
-      anime_ ? preferredTitle(*anime_) : episode_->element(anitomy::ElementKind::Title);
+      anime_ ? anime::preferredTitle(*anime_) : episode_->element(anitomy::ElementKind::Title);
   const auto episodeNumber =
       formatEpisodeNumbers(episode_->elements(anitomy::ElementKind::Episode));
   const auto episodeCount = formatNumber(anime_ ? anime_->episodeCount : 0, "?");

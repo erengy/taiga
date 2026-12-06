@@ -45,6 +45,7 @@
 #include "gui/main/status_bar.hpp"
 #include "gui/main/status_bar_controller.hpp"
 #include "gui/search/search_widget.hpp"
+#include "gui/settings/settings.hpp"
 #include "gui/settings/settings_dialog.hpp"
 #include "gui/utils/format.hpp"
 #include "gui/utils/session.hpp"
@@ -54,14 +55,17 @@
 #include "media/anime_db.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_utils.hpp"
-#include "settings/settings.hpp"
+#include "share/settings.hpp"
 #include "sync/anilist/anilist.hpp"
 #include "sync/kitsu/kitsu.hpp"
 #include "sync/myanimelist/myanimelist.hpp"
 #include "sync/queue.hpp"
 #include "sync/service.hpp"
+#include "sync/settings.hpp"
 #include "taiga/accounts.hpp"
+#include "taiga/settings_store.hpp"
 #include "track/media.hpp"
+#include "track/settings.hpp"
 #include "track/update_session.hpp"
 #include "ui_main_window.h"
 
@@ -142,27 +146,25 @@ void MainWindow::initActions() {
 
   ui_->actionToggleDetection->setChecked(track::media::detection()->isEnabled());
   connect(ui_->actionToggleDetection, &QAction::toggled, this,
-          [](const bool checked) { settings::get()->setDetectionEnabled(checked); });
+          [](const bool checked) { track::settings::setDetectionEnabled(checked); });
 
-  ui_->actionToggleSharing->setChecked(settings::get()->sharingEnabled());
+  ui_->actionToggleSharing->setChecked(share::settings::enabled());
   connect(ui_->actionToggleSharing, &QAction::toggled, this,
-          [](const bool checked) { settings::get()->setSharingEnabled(checked); });
+          [](const bool checked) { share::settings::setEnabled(checked); });
 
-  ui_->actionToggleSynchronization->setChecked(settings::get()->syncEnabled());
+  ui_->actionToggleSynchronization->setChecked(sync::settings::enabled());
   connect(ui_->actionToggleSynchronization, &QAction::toggled, this,
-          [](const bool checked) { settings::get()->setSyncEnabled(checked); });
+          [](const bool checked) { sync::settings::setEnabled(checked); });
 
   // Settings can also be changed from the settings dialog.
-  connect(settings::get(), &settings::Settings::changed, this, [this](const QSet<QString>& keys) {
-    if (keys.contains(settings::Key::kDetectionEnabled)) {
-      ui_->actionToggleDetection->setChecked(settings::get()->detectionEnabled());
-    }
-    if (keys.contains(settings::Key::kSharingEnabled)) {
-      ui_->actionToggleSharing->setChecked(settings::get()->sharingEnabled());
-    }
-    if (keys.contains(settings::Key::kSyncEnabled)) {
-      ui_->actionToggleSynchronization->setChecked(settings::get()->syncEnabled());
-    }
+  const auto* store = taiga::settingsStore();
+  store->observe(this, {track::settings::kDetectionEnabled}, [this] {
+    ui_->actionToggleDetection->setChecked(track::settings::detectionEnabled());
+  });
+  store->observe(this, {share::settings::kEnabled},
+                 [this] { ui_->actionToggleSharing->setChecked(share::settings::enabled()); });
+  store->observe(this, {sync::settings::kEnabled}, [this] {
+    ui_->actionToggleSynchronization->setChecked(sync::settings::enabled());
   });
 }
 
@@ -328,7 +330,7 @@ void MainWindow::initStatusbar() {
     const auto entry = anime::db()->entry(animeId);
     if (!item || !entry) return;
 
-    const auto title = preferredTitle(*item);
+    const auto title = anime::preferredTitle(*item);
 
     QString text;
     if (entry->pendingDelete) {
@@ -351,13 +353,13 @@ void MainWindow::initStatusbar() {
 
     statusBarController_->showMessage({
         .source = StatusBarController::Source::Sync,
-        .text = tr("%1 is queued for update.").arg(preferredTitle(*item)),
+        .text = tr("%1 is queued for update.").arg(anime::preferredTitle(*item)),
         .spin = false,
     });
   });
 
   connect(anime::db(), &anime::Database::itemDeleted, this, [this](const int, const Anime& item) {
-    const auto title = preferredTitle(item);
+    const auto title = anime::preferredTitle(item);
     if (title.empty()) return;
 
     statusBarController_->showMessage({
@@ -434,7 +436,7 @@ void MainWindow::initTrayIcon() {
 
             trayIcon_->showMessage(tr("Confirm list update"),
                                    tr("%1: episode %2 is ahead of your progress (%3).")
-                                       .arg(QString::fromStdString(preferredTitle(*item)))
+                                       .arg(QString::fromStdString(anime::preferredTitle(*item)))
                                        .arg(state.episode)
                                        .arg(state.previousEpisode));
           });
@@ -457,7 +459,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
 
   // Closed by the user, rather than by quitting the application.
   if (event->spontaneous()) {
-    if (settings::get()->appCloseToTray() && canHideToTray()) {
+    if (gui::settings::closeToTray() && canHideToTray()) {
       hide();
       event->ignore();
       if (!session.mainWindowTrayNoticeShown()) {

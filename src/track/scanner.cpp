@@ -25,6 +25,7 @@
 
 #include "track/episode.hpp"
 #include "track/recognition.hpp"
+#include "track/settings.hpp"
 
 namespace track {
 
@@ -38,8 +39,8 @@ static bool containsEpisodeNumber(const Episode& episode, const int episodeNumbe
   return low <= episodeNumber && episodeNumber <= high;
 }
 
-std::optional<QString> findEpisode(const QString& path, const int animeId, const int episodeNumber,
-                                   const std::vector<std::string>& libraryFolders) {
+std::optional<QString> findEpisode(const QString& path, const int animeId,
+                                   const int episodeNumber) {
   QDirIterator it{path, QDir::Files, QDirIterator::Subdirectories};
 
   while (it.hasNext()) {
@@ -47,7 +48,7 @@ std::optional<QString> findEpisode(const QString& path, const int animeId, const
 
     if (!info.isFile()) continue;
 
-    auto episode = recognition::parseFileInfo(info, libraryFolders);
+    auto episode = recognition::parseFileInfo(info);
 
     if (!recognition::isVideoFile(episode)) continue;
 
@@ -61,8 +62,7 @@ std::optional<QString> findEpisode(const QString& path, const int animeId, const
   return std::nullopt;
 }
 
-std::optional<QString> findFolder(const QString& path, const int animeId,
-                                  const std::vector<std::string>& libraryFolders) {
+std::optional<QString> findFolder(const QString& path, const int animeId) {
   QDirIterator it{path, QDir::Dirs, QDirIterator::Subdirectories};
 
   while (it.hasNext()) {
@@ -70,7 +70,7 @@ std::optional<QString> findFolder(const QString& path, const int animeId,
 
     if (!info.isDir()) continue;
 
-    auto episode = recognition::parseFileInfo(info, libraryFolders);
+    auto episode = recognition::parseFileInfo(info);
 
     if (track::recognition::identify(episode) != animeId) continue;
 
@@ -80,10 +80,10 @@ std::optional<QString> findFolder(const QString& path, const int animeId,
   return std::nullopt;
 }
 
-bool isInsideLibraryFolders(const QString& path, const std::vector<std::string>& libraryFolders) {
+bool isInsideLibraryFolders(const QString& path) {
   const auto normalizedPath = QDir::cleanPath(path);
 
-  return std::ranges::any_of(libraryFolders, [&](const std::string& folder) {
+  return std::ranges::any_of(settings::libraryFolders(), [&](const std::string& folder) {
     auto root = QDir::cleanPath(QString::fromStdString(folder));
     if (!root.endsWith(u'/')) root += u'/';
     return normalizedPath.startsWith(root, Qt::CaseInsensitive);

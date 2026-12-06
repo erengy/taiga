@@ -26,8 +26,10 @@
 #include "media/anime_db.hpp"
 #include "media/anime_list_utils.hpp"
 #include "sync/list_updates.hpp"
+#include "taiga/settings_store.hpp"
 #include "track/media.hpp"
 #include "track/scanner.hpp"
+#include "track/settings.hpp"
 #include "track/update_decision.hpp"
 
 namespace track {
@@ -44,14 +46,14 @@ bool isSameMedia(const Episode& previous, const Episode& current) {
          current.elements(anitomy::ElementKind::Episode);
 }
 
-bool isOutsideLibrary(const UpdateSession::Options& options) {
-  if (!options.libraryOnly) return false;
-  if (options.libraryFolders.empty()) return false;
+bool isOutsideLibrary() {
+  if (!settings::updateLibraryOnly()) return false;
+  if (settings::libraryFolders().empty()) return false;
 
   const auto file = media::detection()->getCurrentFile();
   if (!file) return false;
 
-  return !isInsideLibraryFolders(QString::fromStdString(*file), options.libraryFolders);
+  return !isInsideLibraryFolders(QString::fromStdString(*file));
 }
 
 }  // namespace
@@ -66,12 +68,13 @@ UpdateSession::UpdateSession(QObject* parent) : QObject(parent) {
 void UpdateSession::init() {
   connect(media::detection(), &media::Detection::currentEpisodeChanged, this,
           &UpdateSession::onEpisodeChanged);
-}
 
-void UpdateSession::setOptions(Options options) {
-  options_ = std::move(options);
-  if (!options_.pauseWhenUnfocused) paused_ = false;
-  evaluate();
+  taiga::settingsStore()->observe(
+      this, {settings::kUpdateDelay, settings::kUpdateTrigger, settings::kUpdatePauseWhenUnfocused},
+      [this] {
+        if (!settings::updatePauseWhenUnfocused()) paused_ = false;
+        evaluate();
+      });
 }
 
 const UpdateState& UpdateSession::state() const {
@@ -113,7 +116,7 @@ void UpdateSession::onEpisodeChanged(std::optional<Episode> episode) {
   }
 
   episode_ = std::move(episode);
-  outsideLibrary_ = isOutsideLibrary(options_);
+  outsideLibrary_ = isOutsideLibrary();
 
   if (!committed_ && !timer_->isActive()) timer_->start();
 
@@ -138,7 +141,7 @@ void UpdateSession::onMediaClosed() {
       break;
     case UpdateState::Phase::Confirming:
       // Keep asking, unless the media was closed too soon.
-      if (elapsed_ >= options_.delay) return;
+      if (elapsed_ >= settings::updateDelay()) return;
       break;
     default:
       break;
@@ -150,7 +153,7 @@ void UpdateSession::onMediaClosed() {
 void UpdateSession::tick() {
   // We count ticks instead of comparing timestamps, so that skipping a tick is enough to pause.
   // Being out of focus is our best guess for the media player not playing.
-  paused_ = options_.pauseWhenUnfocused && !media::detection()->isPlayerFocused();
+  paused_ = settings::updatePauseWhenUnfocused() && !media::detection()->isPlayerFocused();
   if (!paused_) elapsed_ += std::chrono::seconds{1};
   evaluate();
 }
@@ -181,12 +184,12 @@ void UpdateSession::evaluate() {
     case Action::Allow:
       if (dismissed_) {
         state.phase = Phase::Cancelled;
-      } else if (const auto remaining = options_.delay - elapsed_;
+      } else if (const auto remaining = settings::updateDelay() - elapsed_;
                  remaining > std::chrono::seconds{0}) {
         state.phase = Phase::Countdown;
         state.remaining = remaining;
         state.paused = paused_;
-      } else if (options_.trigger == UpdateTrigger::OnPlayerClose) {
+      } else if (settings::updateTrigger() == UpdateTrigger::OnPlayerClose) {
         state.phase = Phase::WaitingForClose;
       } else {
         commit(*item);
@@ -203,7 +206,7 @@ void UpdateSession::evaluate() {
 
   setState(state);
 
-  if (state.phase == Phase::Confirming && elapsed_ >= options_.delay && !notified_) {
+  if (state.phase == Phase::Confirming && elapsed_ >= settings::updateDelay() && !notified_) {
     notified_ = true;
     emit confirmationRequested(state_);
   }

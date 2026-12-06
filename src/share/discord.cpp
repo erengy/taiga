@@ -26,8 +26,11 @@
 #include "base/string.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_utils.hpp"
+#include "media/settings.hpp"
 #include "share/event.hpp"
+#include "share/settings.hpp"
 #include "sync/service.hpp"
+#include "taiga/settings_store.hpp"
 #include "track/media.hpp"
 
 namespace share::discord {
@@ -70,15 +73,18 @@ void Presence::init() {
   };
   connect(anime::db(), &anime::Database::itemUpdated, this, refreshIfCurrent);
   connect(anime::db(), &anime::Database::entryUpdated, this, refreshIfCurrent);
+
+  applySettings();
+  taiga::settingsStore()->observe(this, {settings::kEnabled, settings::kDiscordEnabled},
+                                  [this] { applySettings(); });
+  taiga::settingsStore()->observe(this, {anime::settings::kTitleLanguage}, [this] {
+    if (episode_) updateTimer_->start();
+  });
 }
 
-void Presence::setOptions(const Options& options) {
-  const bool titleChanged = options.titleLanguage != options_.titleLanguage;
-  options_ = options;
-
-  if (options_.enabled) {
+void Presence::applySettings() {
+  if (settings::enabled() && settings::discordEnabled()) {
     activityManager_->open();
-    if (titleChanged && episode_) updateTimer_->start();
   } else {
     activityManager_->close();
   }
@@ -100,8 +106,7 @@ void Presence::onEpisodeChanged(const std::optional<track::Episode>& episode) {
 }
 
 void Presence::update() {
-  if (const auto activity =
-          episode_ ? buildActivity(*episode_, startTime_, options_.titleLanguage) : std::nullopt) {
+  if (const auto activity = episode_ ? buildActivity(*episode_, startTime_) : std::nullopt) {
     activityManager_->setActivity(*activity);
   } else {
     activityManager_->clearActivity();
@@ -113,13 +118,12 @@ Presence* presence() {
   return instance;
 }
 
-std::optional<Activity> buildActivity(const track::Episode& episode, const qint64 startTime,
-                                      const anime::TitleLanguage titleLanguage) {
+std::optional<Activity> buildActivity(const track::Episode& episode, const qint64 startTime) {
   const auto* item = shareableAnime(episode.animeId());
   if (!item) return std::nullopt;
 
   const auto serviceId = sync::currentServiceId();
-  const auto title = QString::fromStdString(anime::preferredTitle(*item, titleLanguage));
+  const auto title = QString::fromStdString(anime::preferredTitle(*item));
   const auto imageUrl = QString::fromStdString(item->imageUrl);
   const auto pageUrl = sync::animePageUrl(item->id);
 

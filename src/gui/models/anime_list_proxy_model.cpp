@@ -226,7 +226,7 @@ std::partial_ordering AnimeListProxyModel::compare(const QModelIndex& lhs, const
 
   switch (column) {
     case AnimeListModel::ColumnTitle:
-      return compareStrings(preferredTitle(*lhsAnime), preferredTitle(*rhsAnime),
+      return compareStrings(anime::preferredTitle(*lhsAnime), anime::preferredTitle(*rhsAnime),
                             Qt::CaseInsensitive) <=> 0;
 
     case AnimeListModel::ColumnDuration:

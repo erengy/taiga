@@ -18,12 +18,21 @@
 
 #pragma once
 
-namespace app {
+#include <QLatin1StringView>
+#include <string>
 
-// Passes settings to the components that depend on them, now and whenever they change. Call
-// before initializing the components, and before anything else connects to
-// `settings::Settings::changed`, so that components are up to date when others react to the same
-// change (e.g. the GUI showing the name of the current service).
-void configure();
+// Settings that sync owns, stored in settings.json
+namespace sync::settings {
 
-}  // namespace app
+inline constexpr QLatin1StringView kEnabled{"sync.enabled"};
+inline constexpr QLatin1StringView kService{"sync.service"};
+
+// Whether changes are synchronized automatically
+bool enabled();
+// Slug of the service to synchronize with (see `currentServiceId`)
+std::string service();
+
+void setEnabled(bool enabled);
+void setService(const std::string& service);
+
+}  // namespace sync::settings

@@ -22,7 +22,7 @@
 #include <QSpinBox>
 #include <chrono>
 
-#include "settings/settings.hpp"
+#include "track/settings.hpp"
 #include "track/update_trigger.hpp"
 #include "ui_settings_dialog.h"
 
@@ -30,34 +30,32 @@ namespace gui {
 
 SettingsPageRecognition::SettingsPageRecognition(Ui::SettingsDialog* ui, QDialog* dialog)
     : SettingsPage(ui, dialog) {
-  using settings::Settings;
-
-  ui_->updateDelaySpinBox->setRange(static_cast<int>(Settings::kUpdateDelayMin.count()),
-                                    static_cast<int>(Settings::kUpdateDelayMax.count()));
+  ui_->updateDelaySpinBox->setRange(static_cast<int>(track::settings::kUpdateDelayMin.count()),
+                                    static_cast<int>(track::settings::kUpdateDelayMax.count()));
 }
 
 void SettingsPageRecognition::load() {
-  ui_->detectionEnabledCheckBox->setChecked(settings::get()->detectionEnabled());
+  ui_->detectionEnabledCheckBox->setChecked(track::settings::detectionEnabled());
 
-  ui_->updateDelaySpinBox->setValue(static_cast<int>(settings::get()->updateDelay().count()));
+  ui_->updateDelaySpinBox->setValue(static_cast<int>(track::settings::updateDelay().count()));
   const auto onPlayerClose =
-      settings::get()->updateTrigger() == track::UpdateTrigger::OnPlayerClose;
+      track::settings::updateTrigger() == track::UpdateTrigger::OnPlayerClose;
   (onPlayerClose ? ui_->updateOnPlayerCloseRadioButton : ui_->updateAfterDelayRadioButton)
       ->setChecked(true);
-  ui_->updatePauseWhenUnfocusedCheckBox->setChecked(settings::get()->updatePauseWhenUnfocused());
-  ui_->updateLibraryOnlyCheckBox->setChecked(settings::get()->updateLibraryOnly());
+  ui_->updatePauseWhenUnfocusedCheckBox->setChecked(track::settings::updatePauseWhenUnfocused());
+  ui_->updateLibraryOnlyCheckBox->setChecked(track::settings::updateLibraryOnly());
 }
 
 void SettingsPageRecognition::apply() const {
   using std::chrono::seconds;
 
-  settings::get()->setUpdateDelay(seconds{ui_->updateDelaySpinBox->value()});
-  settings::get()->setUpdateTrigger(ui_->updateOnPlayerCloseRadioButton->isChecked()
+  track::settings::setUpdateDelay(seconds{ui_->updateDelaySpinBox->value()});
+  track::settings::setUpdateTrigger(ui_->updateOnPlayerCloseRadioButton->isChecked()
                                         ? track::UpdateTrigger::OnPlayerClose
                                         : track::UpdateTrigger::AfterDelay);
-  settings::get()->setUpdatePauseWhenUnfocused(ui_->updatePauseWhenUnfocusedCheckBox->isChecked());
-  settings::get()->setUpdateLibraryOnly(ui_->updateLibraryOnlyCheckBox->isChecked());
-  settings::get()->setDetectionEnabled(ui_->detectionEnabledCheckBox->isChecked());
+  track::settings::setUpdatePauseWhenUnfocused(ui_->updatePauseWhenUnfocusedCheckBox->isChecked());
+  track::settings::setUpdateLibraryOnly(ui_->updateLibraryOnlyCheckBox->isChecked());
+  track::settings::setDetectionEnabled(ui_->detectionEnabledCheckBox->isChecked());
 }
 
 }  // namespace gui

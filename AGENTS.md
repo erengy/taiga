@@ -10,11 +10,10 @@ This is the **v2 rewrite** (Qt6/C++23), replacing the legacy codebase in `src/v1
 
 ```
 src/
-├── app/         application: startup, passes settings to components, imports v1 data
+├── app/         application: startup, imports v1 data
 ├── base/        low-level utilities
 ├── compat/      reads legacy v1 on-disk data during migration
 ├── media/       anime domain model and library
-├── settings/    user settings (settings.json)
 ├── share/       sharing what's being watched: Discord rich presence, HTTP webhook
 ├── sync/        AniList/Kitsu/MyAnimeList service integrations
 ├── taiga/       infrastructure: accounts, network, paths, version
@@ -50,7 +49,7 @@ setup/           NSIS installer
 ## Code patterns
 
 - Each folder under `src/` except `app/` (the executable) is a static library defined in its own `CMakeLists.txt`. A library may only include headers from the folders whose libraries it links, so the folders form layers (see `src/CMakeLists.txt` for the order). `gui/` may also use `app/`. `check.sh` enforces this.
-- Only `app/` and `gui/` read `settings::get()`. Components with a lifetime take their options through `setOptions()`, which only `app/configure.cpp` calls, at startup and on `settings::Settings::changed` (emitted once per batch of keys). Free functions take parameters instead of reading global state. The one exception is `sync::currentServiceId()`, which is also set only by `app/`. To change a component's behavior elsewhere, change the setting. `check.sh` enforces this.
+- Settings live in one store, `taiga::settingsStore()` (settings.json), which knows nothing about what they mean. Each folder declares the keys it owns, with typed accessors, in its own `settings.hpp` (e.g. `track::settings::libraryFolders()`). A setting belongs to the lowest folder that uses it, and everything else, the GUI included, goes through that folder's accessors. Code reads settings when it needs them instead of keeping copies; to react to a change, use `taiga::settingsStore()->observe()` (called once per batch of keys).
 
 ## Building
 

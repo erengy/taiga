@@ -11,6 +11,8 @@ target_sources(taiga-share PRIVATE
 	event.hpp
 	http.cpp
 	http.hpp
+	settings.cpp
+	settings.hpp
 )
 
 target_link_libraries(taiga-share PUBLIC

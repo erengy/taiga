@@ -8,7 +8,7 @@ These aren't checked by any tool:
 
 - Header guard: `#pragma once`.
 - File naming: snake_case `.hpp`/`.cpp` pairs.
-- Namespaces match the directory (`app`, `base`, `compat`, `gui`, `settings`, `share`, `sync`, `taiga`, `track`). Exception: `src/media/` uses `anime` (and `anime::list` for list entries), not `media`.
+- Namespaces match the directory (`app`, `base`, `compat`, `gui`, `share`, `sync`, `taiga`, `track`). Exception: `src/media/` uses `anime` (and `anime::list` for list entries), not `media`.
 - Classes subclassing `QObject` are Qt-style (`Q_OBJECT`, `Q_DISABLE_COPY_MOVE`).
 - Local headers are included with paths relative to `src/` (`"base/log.hpp"`).
 - Values of unscoped enums used as plain ints keep a prefix (`ColumnTitle`).

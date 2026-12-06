@@ -42,16 +42,10 @@ class Queue final : public QObject {
   Q_DISABLE_COPY_MOVE(Queue)
 
 public:
-  struct Options {
-    bool enabled = false;  // whether changes are synchronized automatically
-  };
-
   explicit Queue(QObject* parent);
 
   bool exists() const;
   void init();
-
-  void setOptions(const Options& options);
 
   void push(const int animeId, const anime::list::Fields dirty);
   void pushDelete(const int animeId);
@@ -92,7 +86,6 @@ private:
 
   void processAutomatically();
 
-  Options options_;
   QList<QueueItem> items_;
   QTimer* processTimer_ = nullptr;
   QTimer* periodicTimer_ = nullptr;

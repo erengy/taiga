@@ -23,8 +23,8 @@
 #include <vector>
 
 #include "base/string.hpp"
-#include "settings/settings.hpp"
 #include "track/media_player.hpp"
+#include "track/settings.hpp"
 
 namespace gui {
 
@@ -50,7 +50,7 @@ bool containsName(const std::vector<std::string>& names, const std::string& name
 }  // namespace
 
 void loadPlayerList(QListWidget* list, const anisthesia::PlayerType type) {
-  const auto disabledPlayers = settings::get()->disabledPlayers();
+  const auto disabledPlayers = track::settings::disabledPlayers();
 
   for (const auto& player : getPlayers(type)) {
     auto item = new QListWidgetItem(QString::fromStdString(player.name), list);
@@ -63,7 +63,7 @@ void savePlayerList(const QListWidget* list, const anisthesia::PlayerType type) 
   const auto players = getPlayers(type);
 
   // Keep disabled names that aren't listed here.
-  auto disabledPlayers = settings::get()->disabledPlayers();
+  auto disabledPlayers = track::settings::disabledPlayers();
   std::erase_if(disabledPlayers, [&players](const std::string& name) {
     return std::ranges::any_of(players, [&name](const track::media::Player& player) {
       return isSameName(player.name, name);
@@ -77,7 +77,7 @@ void savePlayerList(const QListWidget* list, const anisthesia::PlayerType type) 
     }
   }
 
-  settings::get()->setDisabledPlayers(disabledPlayers);
+  track::settings::setDisabledPlayers(disabledPlayers);
 }
 
 }  // namespace gui

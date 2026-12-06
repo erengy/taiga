@@ -25,6 +25,7 @@
 #include "base/chrono.hpp"
 #include "media/anime.hpp"
 #include "media/anime_db.hpp"
+#include "media/settings.hpp"
 
 namespace {
 
@@ -173,12 +174,12 @@ bool isStale(const Details& item) {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-std::string preferredTitle(const Details& item, const TitleLanguage language) {
+std::string preferredTitle(const Details& item) {
   if (const auto* settings = db()->settings(item.id); settings && !settings->displayTitle.empty()) {
     return settings->displayTitle;
   }
 
-  switch (language) {
+  switch (anime::settings::titleLanguage()) {
     default:
     case TitleLanguage::Romaji:
       return item.titles.romaji;

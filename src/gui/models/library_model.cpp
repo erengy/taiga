@@ -30,7 +30,6 @@
 #include "gui/utils/format.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_utils.hpp"
-#include "settings/settings.hpp"
 #include "track/episode.hpp"
 #include "track/recognition.hpp"
 
@@ -152,7 +151,7 @@ QString LibraryModel::getTitle(const QString& path) const {
 
   if (parsed_[path].id) {
     const auto item = anime::db()->item(parsed_[path].id);
-    if (item) return QString::fromStdString(preferredTitle(*item));
+    if (item) return QString::fromStdString(anime::preferredTitle(*item));
   }
 
   return parsed_[path].title;
@@ -174,7 +173,7 @@ void LibraryModel::parse(const QString& path) const {
   const auto info = fileInfo(index(path));
   if (!info.isFile()) return;
 
-  auto episode = track::recognition::parseFileInfo(info, settings::get()->libraryFolders());
+  auto episode = track::recognition::parseFileInfo(info);
   const auto animeId = track::recognition::identify(episode);
 
   parsed_[path] = ParsedData{

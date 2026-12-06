@@ -52,14 +52,13 @@ Episode parse(std::string_view input, const anitomy::Options options) {
   return episode;
 }
 
-Episode parseFileInfo(const QFileInfo& info, const std::vector<std::string>& libraryFolders,
-                      const anitomy::Options options) {
+Episode parseFileInfo(const QFileInfo& info, const anitomy::Options options) {
   const auto fileName = info.fileName().toStdString();
 
   Episode episode = track::recognition::parse(fileName, options);
 
   if (!episode.contains(anitomy::ElementKind::Title)) {
-    const auto parsed = parseParentDirectories(info, libraryFolders);
+    const auto parsed = parseParentDirectories(info);
     if (!parsed.title.empty()) {
       episode.addElement(anitomy::ElementKind::Title, parsed.title);
     }

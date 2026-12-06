@@ -32,8 +32,9 @@
 #include "media/anime_list_utils.hpp"
 #include "media/anime_season.hpp"
 #include "media/anime_utils.hpp"
-#include "settings/settings.hpp"
+#include "media/settings.hpp"
 #include "sync/list_updates.hpp"
+#include "taiga/settings_store.hpp"
 
 namespace gui {
 
@@ -53,10 +54,8 @@ AnimeListModel::AnimeListModel(QObject* parent) : QAbstractListModel(parent) {
   connect(anime::db(), &anime::Database::entryUpdated, this, &AnimeListModel::refreshRow);
   connect(anime::db(), &anime::Database::entryDeleted, this, &AnimeListModel::refreshRow);
 
-  connect(settings::get(), &settings::Settings::changed, this, [this](const QSet<QString>& keys) {
-    if (keys.contains(settings::Key::kAppTitleLanguage) && !ids_.isEmpty()) {
-      emit dataChanged(index(0, 0), index(ids_.size() - 1, NumColumns - 1));
-    }
+  taiga::settingsStore()->observe(this, {anime::settings::kTitleLanguage}, [this] {
+    if (!ids_.isEmpty()) emit dataChanged(index(0, 0), index(ids_.size() - 1, NumColumns - 1));
   });
 }
 
@@ -109,7 +108,7 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
     case Qt::DisplayRole:
       switch (index.column()) {
         case ColumnTitle:
-          return QString::fromStdString(preferredTitle(*anime));
+          return QString::fromStdString(anime::preferredTitle(*anime));
         case ColumnDuration:
           return formatEpisodeLength(anime->episodeLength);
         case ColumnRewatches:
@@ -142,7 +141,7 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
     case Qt::ToolTipRole:
       switch (index.column()) {
         case ColumnTitle:
-          return QString::fromStdString(preferredTitle(*anime));
+          return QString::fromStdString(anime::preferredTitle(*anime));
         case ColumnSeason:
           return formatFuzzyDate(anime->dateStarted);
         case ColumnLastUpdated:

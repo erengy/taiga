@@ -29,16 +29,17 @@
 #include "gui/main/main_window.hpp"
 #include "gui/models/anime_list_model.hpp"
 #include "gui/models/anime_list_proxy_model.hpp"
+#include "gui/settings/settings.hpp"
 #include "gui/utils/format.hpp"
 #include "gui/utils/session.hpp"
 #include "gui/utils/theme.hpp"
 #include "media/anime.hpp"
 #include "media/anime_season.hpp"
-#include "settings/settings.hpp"
 #include "sync/anilist/anilist.hpp"
 #include "sync/kitsu/kitsu.hpp"
 #include "sync/myanimelist/myanimelist.hpp"
 #include "sync/service.hpp"
+#include "taiga/settings_store.hpp"
 
 namespace {
 
@@ -75,12 +76,10 @@ SearchWidget::SearchWidget(QWidget* parent)
                                 session.searchListSecondarySortOrder());
   proxyModel_->sort(session.searchListSortColumn(), session.searchListSortOrder());
   proxyModel_->setFilters(session.searchListFilters());
-  proxyModel_->setNsfwHidden(settings::get()->appHideNsfw());
+  proxyModel_->setNsfwHidden(gui::settings::hideNsfw());
 
-  connect(settings::get(), &settings::Settings::changed, this, [this](const QSet<QString>& keys) {
-    if (keys.contains(settings::Key::kAppHideNsfw)) {
-      proxyModel_->setNsfwHidden(settings::get()->appHideNsfw());
-    }
+  taiga::settingsStore()->observe(this, {gui::settings::kHideNsfw}, [this] {
+    proxyModel_->setNsfwHidden(gui::settings::hideNsfw());
   });
 
   static const auto filterValue = [](QComboBox* combo, int index) {
@@ -300,11 +299,10 @@ void SearchWidget::initViewMenu() {
 void SearchWidget::initMoreMenu() {
   moreMenu_->clear();
 
-  const auto actionHideNsfw =
-      moreMenu_->addAction(tr("Hide adult content"), this,
-                           [](bool checked) { settings::get()->setAppHideNsfw(checked); });
+  const auto actionHideNsfw = moreMenu_->addAction(
+      tr("Hide adult content"), this, [](bool checked) { gui::settings::setHideNsfw(checked); });
   actionHideNsfw->setCheckable(true);
-  actionHideNsfw->setChecked(settings::get()->appHideNsfw());
+  actionHideNsfw->setChecked(gui::settings::hideNsfw());
 }
 
 void SearchWidget::setViewMode(ListViewMode mode) {

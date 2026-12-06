@@ -69,10 +69,9 @@ private slots:
   void onAuthenticationCompleted(bool authenticated);
 };
 
-// The service to synchronize with. Anime IDs, list entries and scores all belong to it, so it's
-// global rather than passed around. Only `app/` sets it, from settings.
+// The service to synchronize with, from settings. Anime IDs, list entries and scores all belong
+// to it.
 ServiceId currentServiceId();
-void setCurrentServiceId(const ServiceId serviceId);
 
 ServiceId serviceIdFromSlug(const QString& slug);
 QString serviceName(const ServiceId serviceId);

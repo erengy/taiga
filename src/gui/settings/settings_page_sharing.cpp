@@ -24,7 +24,7 @@
 #include <ranges>
 
 #include "base/string.hpp"
-#include "settings/settings.hpp"
+#include "share/settings.hpp"
 #include "ui_settings_dialog.h"
 
 namespace gui {
@@ -48,27 +48,27 @@ SettingsPageSharing::SettingsPageSharing(Ui::SettingsDialog* ui, QDialog* dialog
 }
 
 void SettingsPageSharing::load() {
-  ui_->sharingEnabledCheckBox->setChecked(settings::get()->sharingEnabled());
+  ui_->sharingEnabledCheckBox->setChecked(share::settings::enabled());
   ui_->discordGroupBox->setEnabled(ui_->sharingEnabledCheckBox->isChecked());
   ui_->httpGroupBox->setEnabled(ui_->sharingEnabledCheckBox->isChecked());
 
-  ui_->discordEnabledCheckBox->setChecked(settings::get()->discordEnabled());
+  ui_->discordEnabledCheckBox->setChecked(share::settings::discordEnabled());
 
-  ui_->httpEnabledCheckBox->setChecked(settings::get()->webhookEnabled());
+  ui_->httpEnabledCheckBox->setChecked(share::settings::webhookEnabled());
   emit ui_->httpEnabledCheckBox->toggled(ui_->httpEnabledCheckBox->isChecked());
-  ui_->httpUrlLineEdit->setText(QString::fromStdString(settings::get()->webhookUrl()));
+  ui_->httpUrlLineEdit->setText(QString::fromStdString(share::settings::webhookUrl()));
   ui_->httpHeadersPlainTextEdit->setPlainText(
-      toStringList(settings::get()->webhookHeaders()).join(u'\n'));
+      toStringList(share::settings::webhookHeaders()).join(u'\n'));
 }
 
 void SettingsPageSharing::apply() const {
-  settings::get()->setSharingEnabled(ui_->sharingEnabledCheckBox->isChecked());
-  settings::get()->setDiscordEnabled(ui_->discordEnabledCheckBox->isChecked());
+  share::settings::setEnabled(ui_->sharingEnabledCheckBox->isChecked());
+  share::settings::setDiscordEnabled(ui_->discordEnabledCheckBox->isChecked());
 
-  settings::get()->setWebhookEnabled(ui_->httpEnabledCheckBox->isChecked());
-  settings::get()->setWebhookUrl(ui_->httpUrlLineEdit->text().trimmed().toStdString());
+  share::settings::setWebhookEnabled(ui_->httpEnabledCheckBox->isChecked());
+  share::settings::setWebhookUrl(ui_->httpUrlLineEdit->text().trimmed().toStdString());
   const auto lines = ui_->httpHeadersPlainTextEdit->toPlainText().split(u'\n');
-  settings::get()->setWebhookHeaders(
+  share::settings::setWebhookHeaders(
       toVector(lines | std::views::transform([](const QString& s) { return s.trimmed(); }) |
                std::views::filter([](const QString& s) { return !s.isEmpty(); }) |
                std::ranges::to<QStringList>()));

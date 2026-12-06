@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-#include "settings/settings.hpp"
+#include "track/settings.hpp"
 #include "ui_settings_dialog.h"
 
 namespace gui {
@@ -52,7 +52,7 @@ SettingsPageLibrary::SettingsPageLibrary(Ui::SettingsDialog* ui, QDialog* dialog
 }
 
 void SettingsPageLibrary::load() {
-  for (const auto& folder : settings::get()->libraryFolders()) {
+  for (const auto& folder : track::settings::libraryFolders()) {
     ui_->libraryFoldersList->addItem(QDir::toNativeSeparators(QString::fromStdString(folder)));
   }
 }
@@ -63,7 +63,7 @@ void SettingsPageLibrary::apply() const {
   for (int i = 0; i < ui_->libraryFoldersList->count(); ++i) {
     folders.push_back(ui_->libraryFoldersList->item(i)->text().toStdString());
   }
-  settings::get()->setLibraryFolders(folders);
+  track::settings::setLibraryFolders(folders);
 }
 
 }  // namespace gui

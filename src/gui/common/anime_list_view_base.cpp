@@ -37,7 +37,6 @@
 #include "media/anime.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_utils.hpp"
-#include "settings/settings.hpp"
 #include "sync/service.hpp"
 #include "track/play.hpp"
 
@@ -85,14 +84,14 @@ void ListViewBase::playNextEpisode(const QModelIndex& index) {
     return;
   }
 
-  if (track::playEpisode(item->id, *number, settings::get()->libraryFolders())) {
+  if (track::playEpisode(item->id, *number)) {
     mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
     return;
   }
 
   mainWindow()->statusBarController()->showMessage({
       .source = StatusBarController::Source::Playback,
-      .text = tr("Could not find episode #%1 (%2).").arg(*number).arg(preferredTitle(*item)),
+      .text = tr("Could not find episode #%1 (%2).").arg(*number).arg(anime::preferredTitle(*item)),
       .spin = false,
   });
 }

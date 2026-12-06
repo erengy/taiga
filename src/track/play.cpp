@@ -25,13 +25,13 @@
 #include "base/log.hpp"
 #include "media/anime_db.hpp"
 #include "track/scanner.hpp"
+#include "track/settings.hpp"
 
 namespace track {
 
-bool playEpisode(int animeId, int number, const std::vector<std::string>& libraryFolders) {
-  for (const auto& folder : libraryFolders) {
-    const auto episodePath =
-        findEpisode(QString::fromStdString(folder), animeId, number, libraryFolders);
+bool playEpisode(int animeId, int number) {
+  for (const auto& folder : settings::libraryFolders()) {
+    const auto episodePath = findEpisode(QString::fromStdString(folder), animeId, number);
     if (episodePath) {
       qDebug() << "Found file:" << *episodePath;
       return QDesktopServices::openUrl(QUrl::fromLocalFile(*episodePath));

@@ -20,8 +20,6 @@
 
 #include <QObject>
 #include <optional>
-#include <string>
-#include <vector>
 
 #include "share/event.hpp"
 #include "track/episode.hpp"
@@ -38,20 +36,10 @@ class Webhook final : public QObject {
   Q_DISABLE_COPY_MOVE(Webhook)
 
 public:
-  struct Options {
-    bool enabled = false;
-    std::string url;
-    std::vector<std::string> headers;  // in "Name: value" format
-    anime::TitleLanguage titleLanguage = anime::TitleLanguage::Romaji;
-  };
-
   Webhook(QObject* parent);
   ~Webhook() override = default;
 
   void init();
-
-  // Sends `stopped` if sharing was disabled while an episode was shared as playing.
-  void setOptions(Options options);
 
 private:
   void onEpisodeChanged(const std::optional<track::Episode>& episode);
@@ -60,7 +48,6 @@ private:
 
   void send(const Event& event) const;
 
-  Options options_;
   QTimer* playingTimer_ = nullptr;
   std::optional<track::Episode> episode_;
   std::optional<Event> playing_;  // last `playing` event that was sent

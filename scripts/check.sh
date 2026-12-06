@@ -6,20 +6,17 @@
 #
 # 1. License header: updates the copyright range of changed files to end in the
 #    current year, and fails if a file has no header.
-# 2. Options: fails if code outside src/app/ calls a component's setOptions() or
-#    sync::setCurrentServiceId(), since those come from the settings.
-# 3. Layers: fails if a file in a library folder includes a header from a
+# 2. Layers: fails if a file in a library folder includes a header from a
 #    folder whose library isn't linked in that folder's CMakeLists.txt.
-# 4. clang-format -i on every file.
-# 5. clang-tidy on every .cpp file, plus each changed header's own .cpp file
+# 3. clang-format -i on every file.
+# 4. clang-tidy on every .cpp file, plus each changed header's own .cpp file
 #    (or, for a header without one, one .cpp file that includes it).
-# 6. clazy on the same .cpp files (via clazy.sh, skipped if not installed).
+# 5. clazy on the same .cpp files (via clazy.sh, skipped if not installed).
 #
 # clang-tidy and clazy run on files in parallel. They use
 # build/compile_commands.json, which every build copies there from its preset's
 # build directory, so build the project first. Exits with 1 if a header is
-# missing, options are set outside src/app/, a layer is crossed, or clang-tidy
-# or clazy report anything.
+# missing, a layer is crossed, or clang-tidy or clazy report anything.
 
 set -u
 
@@ -129,20 +126,6 @@ for file in $files; do
     sed -i.bak "1,5s/\(Copyright (C) 2010-\)[0-9]\{4\}/\1$year/" "$file" && rm -f "$file.bak"
     echo "$file: updated copyright year to $year"
   fi
-done
-
-# Only app/ passes settings to components. Components are reached through their
-# accessors (e.g. `track::updateSession()->setOptions(`), which tells their
-# calls apart from Qt's (e.g. `QFileDialog::setOptions`). Declarations and
-# definitions start with the return type.
-echo "== options ($count files)"
-for file in $files; do
-  case "$file" in src/app/*) continue ;; esac
-  for line in $(grep -nE '(\(\)->setOptions|setCurrentServiceId)\(' "$file" |
-                grep -vE 'void [A-Za-z_:]*(setOptions|setCurrentServiceId)\('); do
-    echo "$file:${line%%:*}: only src/app/ sets options; change the setting instead"
-    failed=1
-  done
 done
 
 # Static libraries don't stop a library from using a higher one (everything is

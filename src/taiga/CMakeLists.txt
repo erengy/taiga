@@ -8,6 +8,10 @@ target_sources(taiga-core PRIVATE
 	network.hpp
 	path.cpp
 	path.hpp
+	settings.cpp
+	settings.hpp
+	settings_store.cpp
+	settings_store.hpp
 	version.cpp
 	version.hpp
 )

@@ -23,7 +23,6 @@
 namespace anime {
 
 enum class Status;
-enum class TitleLanguage;
 struct Details;
 
 Status airingStatus(const Details& item);
@@ -37,6 +36,7 @@ int estimateLastAiredEpisodeNumber(const Details& item);
 bool isNsfw(const Details& item);
 bool isStale(const Details& item);
 
-std::string preferredTitle(const Details& item, const TitleLanguage language);
+// Title in the language chosen in settings, unless the user set a display title.
+std::string preferredTitle(const Details& item);
 
 }  // namespace anime

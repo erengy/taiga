@@ -21,7 +21,6 @@
 #include <QObject>
 #include <optional>
 
-#include "media/anime.hpp"
 #include "share/discord_rpc.hpp"
 #include "track/episode.hpp"
 
@@ -35,24 +34,18 @@ class Presence final : public QObject {
   Q_DISABLE_COPY_MOVE(Presence)
 
 public:
-  struct Options {
-    bool enabled = false;
-    anime::TitleLanguage titleLanguage = anime::TitleLanguage::Romaji;
-  };
-
   Presence(QObject* parent);
   ~Presence() override = default;
 
   void init();
 
-  // Connects or disconnects. Disconnecting removes the presence immediately.
-  void setOptions(const Options& options);
-
 private:
+  // Connects or disconnects according to the sharing settings. Disconnecting removes the presence
+  // immediately.
+  void applySettings();
   void onEpisodeChanged(const std::optional<track::Episode>& episode);
   void update();
 
-  Options options_;
   ActivityManager* activityManager_ = nullptr;
   QTimer* updateTimer_ = nullptr;
   std::optional<track::Episode> episode_;
@@ -63,7 +56,6 @@ Presence* presence();
 
 // Activity for the episode being watched, or nothing if it should not be shared (unknown or
 // private anime). `startTime` (seconds since epoch) is shown as elapsed time.
-std::optional<Activity> buildActivity(const track::Episode& episode, qint64 startTime,
-                                      anime::TitleLanguage titleLanguage);
+std::optional<Activity> buildActivity(const track::Episode& episode, qint64 startTime);
 
 }  // namespace share::discord

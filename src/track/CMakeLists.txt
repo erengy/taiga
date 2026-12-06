@@ -25,6 +25,8 @@ target_sources(taiga-track PRIVATE
 	recognition_validate.hpp
 	scanner.cpp
 	scanner.hpp
+	settings.cpp
+	settings.hpp
 	update_decision.cpp
 	update_decision.hpp
 	update_session.cpp

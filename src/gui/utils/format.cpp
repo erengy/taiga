@@ -30,8 +30,6 @@
 #include "media/anime.hpp"
 #include "media/anime_list.hpp"
 #include "media/anime_season.hpp"
-#include "media/anime_utils.hpp"
-#include "settings/settings.hpp"
 
 namespace gui {
 
@@ -228,10 +226,6 @@ QString formatListStatus(const anime::list::Status value) {
     default: return "";
   }
   // clang-format on
-}
-
-std::string preferredTitle(const anime::Details& item) {
-  return preferredTitle(item, settings::get()->appTitleLanguage());
 }
 
 }  // namespace gui

@@ -81,6 +81,8 @@ target_sources(taiga-gui PRIVATE
 	search/search_widget.cpp
 	search/search_widget.hpp
 
+	settings/settings.cpp
+	settings/settings.hpp
 	settings/settings_dialog.cpp
 	settings/settings_dialog.hpp
 	settings/settings_page.cpp
@@ -134,7 +136,6 @@ target_link_libraries(taiga-gui
 	Qt6::Widgets
 	taiga-config
 	taiga-deps
-	taiga-settings
 	taiga-share
 )
 

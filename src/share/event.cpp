@@ -55,10 +55,10 @@ QString statusName(const anime::list::Status status) {
   return {};
 }
 
-QJsonObject animeToJson(const Anime& item, const anime::TitleLanguage titleLanguage) {
+QJsonObject animeToJson(const Anime& item) {
   QJsonObject object{
       {u"id"_s, item.id},
-      {u"title"_s, QString::fromStdString(anime::preferredTitle(item, titleLanguage))},
+      {u"title"_s, QString::fromStdString(anime::preferredTitle(item))},
       {u"url"_s, sync::animePageUrl(item.id)},
   };
   if (item.episodeCount > 0) object[u"episodes"_s] = item.episodeCount;
@@ -88,7 +88,7 @@ const Anime* shareableAnime(const int animeId) {
   return item;
 }
 
-QJsonObject toJson(const Event& event, const anime::TitleLanguage titleLanguage) {
+QJsonObject toJson(const Event& event) {
   QJsonObject object{
       {u"version"_s, kEventVersion},
       {u"event"_s, eventName(event.type)},
@@ -97,7 +97,7 @@ QJsonObject toJson(const Event& event, const anime::TitleLanguage titleLanguage)
   };
 
   if (const auto* item = shareableAnime(event.animeId)) {
-    object[u"anime"_s] = animeToJson(*item, titleLanguage);
+    object[u"anime"_s] = animeToJson(*item);
     if (const auto* entry = anime::db()->entry(item->id); anime::list::isInList(entry)) {
       object[u"entry"_s] = entryToJson(*entry);
     }

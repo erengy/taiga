@@ -19,6 +19,7 @@
 #include "network.hpp"
 
 #include <QCoreApplication>
+#include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QRestReply>
 #include <QUrl>
@@ -26,12 +27,44 @@
 #include "base/log.hpp"
 #include "base/string.hpp"
 #include "taiga/config.h"
+#include "taiga/settings.hpp"
+#include "taiga/settings_store.hpp"
 
 namespace taiga {
+
+namespace {
+
+QNetworkProxy proxyFromSettings() {
+  const auto host = QString::fromStdString(settings::proxyHost());
+  if (host.isEmpty()) return QNetworkProxy{};
+
+  QNetworkProxy proxy;
+  proxy.setType(settings::proxyType());
+  proxy.setHostName(host);
+  if (const auto port = settings::proxyPort(); port >= 0) {
+    proxy.setPort(static_cast<quint16>(port));
+  }
+  if (const auto username = settings::proxyUsername(); !username.empty()) {
+    proxy.setUser(QString::fromStdString(username));
+  }
+  if (const auto password = settings::proxyPassword(); !password.empty()) {
+    proxy.setPassword(QString::fromStdString(password));
+  }
+
+  return proxy;
+}
+
+}  // namespace
 
 NetworkAccessManager::NetworkAccessManager(QObject* parent) : QNetworkAccessManager{parent} {
   setAutoDeleteReplies(true);
   setTransferTimeout(std::chrono::seconds{10});
+
+  setProxy(proxyFromSettings());
+  settingsStore()->observe(this,
+                           {settings::kProxyType, settings::kProxyHost, settings::kProxyPort,
+                            settings::kProxyUsername, settings::kProxyPassword},
+                           [this] { setProxy(proxyFromSettings()); });
 
   // Only logged in debug mode, where debug messages aren't filtered out
   connect(this, &QNetworkAccessManager::finished, this, [](QNetworkReply* reply) {

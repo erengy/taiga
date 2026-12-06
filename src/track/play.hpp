@@ -19,12 +19,10 @@
 #pragma once
 
 #include <optional>
-#include <string>
-#include <vector>
 
 namespace track {
 
-bool playEpisode(int animeId, int number, const std::vector<std::string>& libraryFolders);
+bool playEpisode(int animeId, int number);
 
 std::optional<int> nextEpisodeNumber(int animeId);
 std::optional<int> randomEpisodeNumber(int animeId);
