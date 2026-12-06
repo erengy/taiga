@@ -19,6 +19,7 @@
 #include "anime.hpp"
 
 #include <QXmlStreamReader>
+#include <utility>
 
 #include "base/log.hpp"
 #include "base/string.hpp"
@@ -29,9 +30,9 @@
 
 namespace compat::v1 {
 
-Anime parseAnimeElement(QXmlStreamReader& xml);
+Anime parseAnimeElement(QXmlStreamReader& xml, QStringView service);
 
-QList<Anime> readAnimeDatabase(const std::string& path) {
+QList<Anime> readAnimeDatabase(const std::string& path, const std::string& service) {
   base::XmlFileReader xml;
 
   if (!xml.open(QString::fromStdString(path), removeMetaElement)) {
@@ -44,9 +45,11 @@ QList<Anime> readAnimeDatabase(const std::string& path) {
   }
 
   QList<Anime> db;
+  const auto serviceSlug = QString::fromStdString(service);
 
   while (xml.readElement(u"anime")) {
-    db.emplace_back(parseAnimeElement(xml));
+    auto anime = parseAnimeElement(xml, serviceSlug);
+    if (anime.id != anime::kUnknownId) db.emplace_back(std::move(anime));
   }
 
   if (xml.hasError()) {
@@ -56,13 +59,14 @@ QList<Anime> readAnimeDatabase(const std::string& path) {
   return db;
 }
 
-Anime parseAnimeElement(QXmlStreamReader& xml) {
+Anime parseAnimeElement(QXmlStreamReader& xml, const QStringView service) {
   Anime anime;
 
   while (xml.readNextStartElement()) {
     if (xml.name() == u"id") {
-      // @TODO: Store ID from current `source`
-      anime.id = XML_ELEMENT.toInt();
+      const bool isService = xml.attributes().value(u"name") == service;
+      const auto id = XML_ELEMENT.toInt();
+      if (isService) anime.id = id;
 
     } else if (xml.name() == u"slug") {
       anime.slug = XML_ELEMENT.toStdString();

@@ -98,8 +98,8 @@ void migrateSettingsFromV1() {
 void migrateDatabaseFromV1() {
   auto& db = *anime::db();
 
-  db.updateItems(
-      compat::v1::readAnimeDatabase(std::format("{}/v1/db/anime.xml", taiga::getDataPath())));
+  db.updateItems(compat::v1::readAnimeDatabase(
+      std::format("{}/v1/db/anime.xml", taiga::getDataPath()), sync::settings::service()));
 
   auto entries = compat::v1::readListEntries(userPath("anime.xml"));
   entries.removeIf([&db](const ListEntry& entry) { return !db.item(entry.animeId); });

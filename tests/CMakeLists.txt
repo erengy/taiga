@@ -12,6 +12,10 @@ target_include_directories(taiga-test-utils PUBLIC
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+target_compile_definitions(taiga-test-utils PUBLIC
+	TAIGA_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+)
+
 target_link_libraries(taiga-test-utils PUBLIC
 	Qt6::Core
 	Qt6::Test
@@ -24,6 +28,7 @@ taiga_add_test(base/file LIBS taiga-base)
 taiga_add_test(base/settings LIBS taiga-base)
 taiga_add_test(base/string LIBS taiga-base)
 taiga_add_test(base/xml LIBS taiga-base)
+taiga_add_test(compat/anime LIBS taiga-compat)
 taiga_add_test(media/anime_db LIBS taiga-media taiga-resources)
 taiga_add_test(media/anime_history LIBS taiga-media taiga-resources)
 taiga_add_test(media/anime_list_utils LIBS taiga-media)
