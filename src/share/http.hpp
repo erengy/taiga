@@ -19,6 +19,7 @@
 #pragma once
 
 #include <QObject>
+#include <chrono>
 #include <optional>
 
 #include "share/event.hpp"
@@ -36,7 +37,10 @@ class Webhook final : public QObject {
   Q_DISABLE_COPY_MOVE(Webhook)
 
 public:
-  Webhook(QObject* parent);
+  // Changes to what's playing are sent once they settle for `playingDelay`. Tests can shorten it
+  // to skip waiting.
+  explicit Webhook(QObject* parent,
+                   std::chrono::milliseconds playingDelay = std::chrono::milliseconds{1500});
   ~Webhook() override = default;
 
   void init();

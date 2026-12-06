@@ -72,10 +72,11 @@ QHttpHeaders requestHeaders() {
 
 }  // namespace
 
-Webhook::Webhook(QObject* parent) : QObject{parent}, playingTimer_{new QTimer{this}} {
+Webhook::Webhook(QObject* parent, const std::chrono::milliseconds playingDelay)
+    : QObject{parent}, playingTimer_{new QTimer{this}} {
   // Media players can report changes in quick succession.
   playingTimer_->setSingleShot(true);
-  playingTimer_->setInterval(std::chrono::milliseconds{1500});
+  playingTimer_->setInterval(playingDelay);
   connect(playingTimer_, &QTimer::timeout, this, &Webhook::updatePlaying);
 }
 
