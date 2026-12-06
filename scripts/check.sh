@@ -6,7 +6,7 @@
 #
 # 1. License header: updates the copyright range of changed files to end in the
 #    current year, and fails if a file has no header.
-# 2. Options: fails if code outside src/app/ calls setOptions() or
+# 2. Options: fails if code outside src/app/ calls a component's setOptions() or
 #    sync::setCurrentServiceId(), since those come from the settings.
 # 3. Layers: fails if a file in a library folder includes a header from a
 #    folder whose library isn't linked in that folder's CMakeLists.txt.
@@ -131,12 +131,14 @@ for file in $files; do
   fi
 done
 
-# Only app/ passes settings to components. Declarations and definitions start
-# with the return type.
+# Only app/ passes settings to components. Components are reached through their
+# accessors (e.g. `track::updateSession()->setOptions(`), which tells their
+# calls apart from Qt's (e.g. `QFileDialog::setOptions`). Declarations and
+# definitions start with the return type.
 echo "== options ($count files)"
 for file in $files; do
   case "$file" in src/app/*) continue ;; esac
-  for line in $(grep -nE '(setOptions|setCurrentServiceId)\(' "$file" |
+  for line in $(grep -nE '(\(\)->setOptions|setCurrentServiceId)\(' "$file" |
                 grep -vE 'void [A-Za-z_:]*(setOptions|setCurrentServiceId)\('); do
     echo "$file:${line%%:*}: only src/app/ sets options; change the setting instead"
     failed=1
