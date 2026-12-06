@@ -80,8 +80,13 @@ QString formatDate(const QDate date, const QString& placeholder) {
 }
 
 QString formatFuzzyDate(const base::FuzzyDate& fuzzyDate, const QString& placeholder) {
-  const QDate date(fuzzyDate.year(), fuzzyDate.month(), fuzzyDate.day());
-  return fuzzyDate ? date.toString(Qt::RFC2822Date) : placeholder;
+  if (!fuzzyDate.year()) return placeholder;
+  if (!fuzzyDate.month()) return QString::number(fuzzyDate.year());
+
+  const QDate date(fuzzyDate.year(), fuzzyDate.month(), fuzzyDate.day() ? fuzzyDate.day() : 1);
+  if (!date.isValid()) return placeholder;
+
+  return fuzzyDate.day() ? date.toString(Qt::RFC2822Date) : date.toString(u"MMM yyyy"_s);
 }
 
 QString formatFuzzyDateRange(const base::FuzzyDate& from, const base::FuzzyDate& to,
