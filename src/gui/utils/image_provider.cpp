@@ -18,6 +18,7 @@
 
 #include "image_provider.hpp"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -92,10 +93,15 @@ void ImageProvider::fetchPoster(const int id, const bool revalidate) {
       return;
     }
 
+    auto body = reply.readBody();
+    QBuffer buffer{&body};
+    if (!QImageReader{&buffer}.canRead()) return;
+
     QFile file{fileName(id)};
     QDir().mkpath(QFileInfo(file).path());
     if (!file.open(QIODevice::WriteOnly)) return;
-    file.write(reply.readBody());
+    file.write(body);
+    file.close();
     retryAfter_.remove(id);
     reloadPoster(id);
   });
