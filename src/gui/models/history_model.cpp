@@ -40,12 +40,12 @@ HistoryModel::HistoryModel(QObject* parent) : QAbstractListModel(parent) {
   });
 }
 
-int HistoryModel::rowCount(const QModelIndex&) const {
-  return anime::history()->items().size();
+int HistoryModel::rowCount(const QModelIndex& parent) const {
+  return parent.isValid() ? 0 : anime::history()->items().size();
 }
 
-int HistoryModel::columnCount(const QModelIndex&) const {
-  return NumColumns;
+int HistoryModel::columnCount(const QModelIndex& parent) const {
+  return parent.isValid() ? 0 : NumColumns;
 }
 
 QVariant HistoryModel::data(const QModelIndex& index, int role) const {

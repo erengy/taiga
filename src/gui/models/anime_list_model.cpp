@@ -85,12 +85,12 @@ void AnimeListModel::addIds(const QList<int>& ids) {
   endInsertRows();
 }
 
-int AnimeListModel::rowCount(const QModelIndex&) const {
-  return ids_.size();
+int AnimeListModel::rowCount(const QModelIndex& parent) const {
+  return parent.isValid() ? 0 : ids_.size();
 }
 
-int AnimeListModel::columnCount(const QModelIndex&) const {
-  return NumColumns;
+int AnimeListModel::columnCount(const QModelIndex& parent) const {
+  return parent.isValid() ? 0 : NumColumns;
 }
 
 QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
