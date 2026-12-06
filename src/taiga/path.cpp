@@ -21,19 +21,33 @@
 #include <QCoreApplication>
 #include <QStandardPaths>
 #include <format>
-
-#include "taiga/config.h"
+#include <optional>
+#include <utility>
 
 namespace taiga {
 
-// Returns current path in portable mode, AppData location otherwise
+namespace {
+
+std::optional<std::string>& dataPathOverride() {
+  static std::optional<std::string> path;
+  return path;
+}
+
+}  // namespace
+
 std::string getDataPath() {
+  if (const auto& path = dataPathOverride()) return *path;
+
 #ifdef TAIGA_PORTABLE
   return std::format("{}/data", QCoreApplication::applicationDirPath().toStdString());
 #else
   const auto location = QStandardPaths::standardLocations(QStandardPaths::AppDataLocation);
   return std::format("{}/data", location.first().toStdString());
 #endif
+}
+
+void setDataPath(std::string path) {
+  dataPathOverride() = std::move(path);
 }
 
 }  // namespace taiga

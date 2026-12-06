@@ -22,6 +22,10 @@
 
 namespace taiga {
 
+// Next to the executable in portable mode, in the app data location otherwise.
 std::string getDataPath();
+
+// Overrides `getDataPath` (e.g. a temporary folder in tests). Call once, before any data is read.
+void setDataPath(std::string path);
 
 }  // namespace taiga
