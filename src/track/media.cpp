@@ -173,31 +173,37 @@ void Detection::poll() {
     return;
   }
 
-  const auto resultIt = std::ranges::find_if(results, [this](const anisthesia::win::Result& r) {
-    return r.window.handle == currentWindowHandle_;
-  });
-  const auto& result = resultIt != results.end() ? *resultIt : results.front();
+  // Check the previous window first if its episode was identified, so that it stays detected
+  if (isMediaIdentified()) {
+    const auto isPrevious = [this](const anisthesia::win::Result& result) {
+      return result.window.handle == currentWindowHandle_;
+    };
+    std::ranges::stable_partition(results, isPrevious);
+  }
 
-  currentPlayer_ = result.player;
-  currentMedia_ = flattenMedia(result);
-  currentWindowHandle_ = result.window.handle;
+  for (const auto& result : results) {
+    auto media = flattenMedia(result);
 
-  auto resolved = resolveMedia(extractMediaFields(*currentMedia_));
-  if (!resolved) {
-    reset();
+    auto resolved = resolveMedia(extractMediaFields(media));
+    if (!resolved) continue;
+
+    currentPlayer_ = result.player;
+    currentMedia_ = std::move(media);
+    currentWindowHandle_ = result.window.handle;
+    currentFile_ = std::move(resolved->file);
+    auto& episode = resolved->episode;
+
+    const auto animeId = track::recognition::identify(episode);
+    episode.setAnimeId(animeId);
+
+    if (hasEpisodeChanged(episode)) {
+      currentEpisode_ = episode;
+      emit currentEpisodeChanged(episode);
+    }
     return;
   }
 
-  currentFile_ = std::move(resolved->file);
-  auto& episode = resolved->episode;
-
-  const auto animeId = track::recognition::identify(episode);
-  episode.setAnimeId(animeId);
-
-  if (hasEpisodeChanged(episode)) {
-    currentEpisode_ = episode;
-    emit currentEpisodeChanged(episode);
-  }
+  reset();
 #endif
 }
 
