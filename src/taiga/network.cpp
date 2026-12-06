@@ -54,6 +54,11 @@ QNetworkProxy proxyFromSettings() {
   return proxy;
 }
 
+QNetworkAccessManager*& networkInstance() {
+  static QNetworkAccessManager* instance = nullptr;
+  return instance;
+}
+
 }  // namespace
 
 NetworkAccessManager::NetworkAccessManager(QObject* parent) : QNetworkAccessManager{parent} {
@@ -113,9 +118,14 @@ bool isDdosProtectionActive(const QRestReply& reply) {
   }
 }
 
-NetworkAccessManager* network() {
-  static auto instance = new NetworkAccessManager{qApp};
+QNetworkAccessManager* network() {
+  auto& instance = networkInstance();
+  if (!instance) instance = new NetworkAccessManager{qApp};
   return instance;
+}
+
+void setNetwork(QNetworkAccessManager* manager) {
+  networkInstance() = manager;
 }
 
 }  // namespace taiga

@@ -39,7 +39,10 @@ public:
   static QHttpHeaders commonHeaders();
 };
 
-NetworkAccessManager* network();
+// The manager that network requests go through. Tests can replace it with `setNetwork` before
+// the first call, since callers such as services keep the manager they get.
+QNetworkAccessManager* network();
+void setNetwork(QNetworkAccessManager* manager);
 
 using NameValuePairs = QList<QPair<QString, QString>>;
 
