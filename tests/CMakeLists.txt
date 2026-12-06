@@ -23,6 +23,10 @@ target_link_libraries(taiga-test-utils PUBLIC
 	taiga-core
 )
 
+taiga_add_test(app/migration
+	SOURCES ../src/app/migration.cpp ../src/app/migration.hpp
+	LIBS taiga-compat taiga-share taiga-resources
+)
 taiga_add_test(base/chrono LIBS taiga-base)
 taiga_add_test(base/file LIBS taiga-base)
 taiga_add_test(base/settings LIBS taiga-base)
