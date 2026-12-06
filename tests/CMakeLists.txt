@@ -26,6 +26,15 @@ target_link_libraries(taiga-test-utils PUBLIC
 	taiga-core
 )
 
+# gui links to app, which is part of the executable, so gui tests need its sources
+add_library(taiga-test-app STATIC
+	../src/app/application.cpp
+	../src/app/application.hpp
+	../src/app/migration.cpp
+	../src/app/migration.hpp
+)
+target_link_libraries(taiga-test-app PUBLIC taiga-compat taiga-gui taiga-resources taiga-test-utils)
+
 taiga_add_test(app/migration
 	SOURCES ../src/app/migration.cpp ../src/app/migration.hpp
 	LIBS taiga-compat taiga-share taiga-resources
@@ -40,6 +49,9 @@ taiga_add_test(compat/common LIBS taiga-compat)
 taiga_add_test(compat/history LIBS taiga-compat)
 taiga_add_test(compat/list LIBS taiga-compat)
 taiga_add_test(compat/settings LIBS taiga-compat)
+taiga_add_test(gui/models/anime_list_proxy_model LIBS taiga-test-app)
+taiga_add_test(gui/utils/format LIBS taiga-test-app)
+taiga_add_test(gui/utils/rating LIBS taiga-test-app)
 taiga_add_test(media/anime_db LIBS taiga-media taiga-resources)
 taiga_add_test(media/anime_history LIBS taiga-media taiga-resources)
 taiga_add_test(media/anime_list_utils LIBS taiga-media)
@@ -86,3 +98,15 @@ taiga_add_test(track/recognition_validate LIBS taiga-track)
 taiga_add_test(track/scanner LIBS taiga-track taiga-resources)
 taiga_add_test(track/update_decision LIBS taiga-track)
 taiga_add_test(track/update_session LIBS taiga-track taiga-resources)
+
+# Plurals in text come from the English translation, which the app embeds
+qt_add_lrelease(
+	TS_FILES ${CMAKE_SOURCE_DIR}/src/resources/translations/taiga_en.ts
+	LRELEASE_TARGET taiga-test-translations
+	QM_FILES_OUTPUT_VARIABLE qm_files
+)
+qt_add_resources(taiga-test-gui-utils-format "translations"
+	PREFIX "/i18n"
+	BASE ${CMAKE_CURRENT_BINARY_DIR}
+	FILES ${qm_files}
+)
