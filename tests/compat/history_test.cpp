@@ -47,6 +47,7 @@ private slots:
     const auto& update = items[0];
     QCOMPARE(update.animeId, 1);
     QVERIFY(!update.deleteEntry);
+    QCOMPARE(update.time, QDateTime(QDate{2024, 5, 10}, QTime{20, 0}).toSecsSinceEpoch());
     QCOMPARE(update.episode, 6);
     QCOMPARE(update.status, anime::list::Status::Watching);
     QVERIFY(!update.score);

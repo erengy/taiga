@@ -31,6 +31,16 @@
 
 namespace compat::v1 {
 
+namespace {
+
+// v1 stored local time
+std::time_t parseTime(const QString& value) {
+  const auto datetime = QDateTime::fromString(value, u"yyyy-MM-dd HH:mm:ss"_s);
+  return datetime.isValid() ? static_cast<std::time_t>(datetime.toSecsSinceEpoch()) : 0;
+}
+
+}  // namespace
+
 void parseItems(QXmlStreamReader& xml, QList<anime::HistoryItem>& items);
 void parseQueue(QXmlStreamReader& xml, QList<QueueItem>& items);
 
@@ -95,11 +105,6 @@ QList<QueueItem> readQueue(const std::string& path) {
 }
 
 void parseItems(QXmlStreamReader& xml, QList<anime::HistoryItem>& items) {
-  const auto parseTime = [](const QString& value) {
-    const auto datetime = QDateTime::fromString(value, u"yyyy-MM-dd HH:mm:ss"_s);
-    return datetime.isValid() ? static_cast<std::time_t>(datetime.toSecsSinceEpoch()) : 0;
-  };
-
   while (xml.readNextStartElement()) {
     if (xml.name() == u"item") {
       items.emplace_back(anime::HistoryItem{
@@ -123,6 +128,7 @@ void parseQueue(QXmlStreamReader& xml, QList<QueueItem>& items) {
       QueueItem item{
           .animeId = XML_ATTR(u"anime_id").toInt(),
           .deleteEntry = XML_ATTR(u"mode") == u"delete",
+          .time = parseTime(XML_ATTR(u"time").toString()),
       };
 
       if (attrs.hasAttribute(u"episode")) item.episode = XML_ATTR(u"episode").toInt();

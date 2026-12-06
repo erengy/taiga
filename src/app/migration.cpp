@@ -18,6 +18,7 @@
 
 #include "migration.hpp"
 
+#include <ctime>
 #include <format>
 #include <string>
 #include <string_view>
@@ -135,7 +136,7 @@ void migrateQueueFromV1() {
     if (item.dateStarted) entry.dateStarted = *item.dateStarted;
     if (item.dateCompleted) entry.dateCompleted = *item.dateCompleted;
 
-    sync::saveEntry(entry);
+    sync::saveEntry(entry, item.time ? item.time : std::time(nullptr));
   }
 }
 

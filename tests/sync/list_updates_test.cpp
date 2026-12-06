@@ -72,6 +72,14 @@ private slots:
     QCOMPARE(history[0].time, entry->lastUpdated);
   }
 
+  void saveEntryAtTime() {
+    sync::saveEntry(Entry{.animeId = 1, .watchedEpisodes = 3}, 1700000000);
+
+    QCOMPARE(anime::db()->entry(1)->lastUpdated, 1700000000);
+    QCOMPARE(anime::history()->items().size(), 1);
+    QCOMPARE(anime::history()->items()[0].time, 1700000000);
+  }
+
   void saveChangedFields() {
     anime::db()->updateEntry(Entry{.id = 10, .animeId = 1, .watchedEpisodes = 3, .score = 70});
 

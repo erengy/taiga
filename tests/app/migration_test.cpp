@@ -18,6 +18,7 @@
 
 #include "app/migration.hpp"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QNetworkProxy>
@@ -131,9 +132,12 @@ private slots:
     QCOMPARE(sync::queue()->currentItem()->animeId, 1);
     QCOMPARE(sync::queue()->currentItem()->dirty, Field::Episode);
 
+    // v1 stored local time
+    const auto time = QDateTime(QDate{2024, 5, 10}, QTime{20, 0}).toSecsSinceEpoch();
     const auto* update = anime::db()->entry(1);
     QCOMPARE(update->watchedEpisodes, 6);
     QCOMPARE(update->status, Status::Watching);
+    QCOMPARE(update->lastUpdated, time);
 
     const auto* full = anime::db()->entry(5114);
     QCOMPARE(full->watchedEpisodes, 64);
@@ -144,8 +148,12 @@ private slots:
     QCOMPARE(full->dateStarted, FuzzyDate{"2024-05-11"});
     QCOMPARE(full->dateCompleted, FuzzyDate{"2024-05-12"});
 
-    // Watching an episode adds it to history
-    QCOMPARE(anime::history()->items().size(), 4);
+    // Watching an episode adds it to history, at the time it was watched
+    const auto& history = anime::history()->items();
+    QCOMPARE(history.size(), 4);
+    QCOMPARE(history.last().animeId, 1);
+    QCOMPARE(history.last().episode, 6);
+    QCOMPARE(history.last().time, time);
   }
 
 private:

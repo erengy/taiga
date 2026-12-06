@@ -31,7 +31,7 @@ using anime::list::Entry;
 using anime::list::Field;
 using anime::list::Fields;
 
-void saveEntry(Entry entry) {
+void saveEntry(Entry entry, const std::time_t time) {
   // A removed entry that is saved again is added anew, so all of its fields are new
   const auto previous = anime::db()->entry(entry.animeId);
   const Entry baseline =
@@ -50,7 +50,7 @@ void saveEntry(Entry entry) {
   if (!dirty) return;
 
   entry.pendingDelete = false;
-  entry.lastUpdated = std::time(nullptr);
+  entry.lastUpdated = time;
   anime::db()->updateEntry(entry);
 
   if ((dirty & Field::Episode) && entry.watchedEpisodes > 0) {
