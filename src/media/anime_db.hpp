@@ -52,6 +52,7 @@ public:
   void deleteItem(const int id);
   void deleteEntry(const int animeId);
   void updateSettings(const Settings& settings);
+  void updateSettings(const QList<Settings>& settings);
 
 signals:
   void itemUpdated(const int id);

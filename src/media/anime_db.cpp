@@ -164,18 +164,34 @@ void Database::updateEntries(const QList<ListEntry>& entries) {
 }
 
 void Database::updateSettings(const Settings& settings) {
+  updateSettings(QList<Settings>{settings});
+}
+
+void Database::updateSettings(const QList<Settings>& settings) {
+  if (settings.isEmpty()) return;
   if (!db_.open()) return;
 
   QSqlQuery q{db_};
-  q.prepare(sql("insertAnimeSettings"));
-  bindSettingsToQuery(settings, q);
-  q.exec();
+  if (!q.prepare(sql("insertAnimeSettings"))) {
+    db_.close();
+    return;
+  }
+
+  db_.transaction();
+  for (const auto& item : settings) {
+    bindSettingsToQuery(item, q);
+    q.exec();
+  }
+  db_.commit();
 
   db_.close();
 
-  settings_[settings.id] = settings;
-
-  emit itemUpdated(settings.id);
+  for (const auto& item : settings) {
+    settings_[item.id] = item;
+  }
+  for (const auto& item : settings) {
+    emit itemUpdated(item.id);
+  }
 }
 
 void Database::deleteItem(const int id) {

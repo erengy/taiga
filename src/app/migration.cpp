@@ -104,9 +104,9 @@ void migrateDatabaseFromV1() {
   db.updateEntries(entries);
 
   const auto settingsPath = std::format("{}/v1/settings.xml", taiga::getDataPath());
-  for (const auto& settings : compat::v1::readAnimeSettings(settingsPath)) {
-    if (db.item(settings.id)) db.updateSettings(settings);
-  }
+  auto settings = compat::v1::readAnimeSettings(settingsPath);
+  settings.removeIf([&db](const anime::Settings& item) { return !db.item(item.id); });
+  db.updateSettings(settings);
 }
 
 void migrateHistoryFromV1() {
