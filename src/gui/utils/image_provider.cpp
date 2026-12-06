@@ -73,6 +73,14 @@ void ImageProvider::fetchPoster(const int id, const bool revalidate) {
   }
 
   manager_->get(request, this, [this, id](QRestReply& reply) {
+    if (reply.httpStatus() == 304) {
+      QFile file{fileName(id)};
+      if (file.open(QIODevice::Append)) {
+        file.setFileTime(QDateTime::currentDateTime(), QFileDevice::FileModificationTime);
+      }
+      return;
+    }
+
     if (!reply.isHttpStatusSuccess() || reply.hasError()) {
       if (reply.httpStatus() == 404) {
         if (const auto item = anime::db()->item(id)) {
