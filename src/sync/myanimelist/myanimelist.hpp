@@ -51,8 +51,10 @@ public:
   void updateListEntry(const int id, const anime::list::Fields dirty);
 
 private:
-  void refreshAccessToken(const std::function<void()>& onSuccess);
-  bool retryOnTokenExpiry(QRestReply& reply, const std::function<void()>& retry);
+  void refreshAccessToken(const std::function<void()>& onSuccess,
+                          const std::function<void()>& onFailure = nullptr);
+  bool retryOnTokenExpiry(QRestReply& reply, const std::function<void()>& retry,
+                          const std::function<void()>& onFailure = nullptr);
 };
 
 }  // namespace sync::myanimelist

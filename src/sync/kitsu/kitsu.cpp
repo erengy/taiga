@@ -48,6 +48,10 @@ constexpr int kLibraryPageLimit = 500;
 // more results returns an error: "Limit exceeds maximum page size of 20."
 constexpr int kSearchPageLimit = 20;
 
+void failQueueItem() {
+  sync::queue()->complete(false, "Failed to refresh access token.");
+}
+
 }  // namespace
 
 Service::Service() : sync::Service{ServiceId::Kitsu} {
@@ -263,7 +267,10 @@ void Service::addListEntry(const int id, const anime::list::Fields dirty) {
     }
 
     if (isError(reply)) {
-      if (retryOnTokenExpiry(reply, [this, id, dirty] { addListEntry(id, dirty); })) return;
+      if (retryOnTokenExpiry(
+              reply, [this, id, dirty] { addListEntry(id, dirty); }, failQueueItem)) {
+        return;
+      }
       handleError(*this, reply, json);
       sync::queue()->complete(false, "Failed to add list entry.");
       return;
@@ -293,7 +300,10 @@ void Service::updateListEntry(const int id, const anime::list::Fields dirty) {
 
   const auto callback = [this, id, dirty](QRestReply& reply) {
     if (isError(reply)) {
-      if (retryOnTokenExpiry(reply, [this, id, dirty] { updateListEntry(id, dirty); })) return;
+      if (retryOnTokenExpiry(
+              reply, [this, id, dirty] { updateListEntry(id, dirty); }, failQueueItem)) {
+        return;
+      }
       handleError(*this, reply,
                   reply.httpStatus() == 404 ? u"Anime list entry does not exist."_s : QString{});
       sync::queue()->complete(false, "Failed to update list entry.");
@@ -318,7 +328,7 @@ void Service::deleteListEntry(const int id) {
 
   const auto callback = [this, id](QRestReply& reply) {
     if (isError(reply) && reply.httpStatus() != 404) {
-      if (retryOnTokenExpiry(reply, [this, id] { deleteListEntry(id); })) return;
+      if (retryOnTokenExpiry(reply, [this, id] { deleteListEntry(id); }, failQueueItem)) return;
       handleError(*this, reply);
       sync::queue()->complete(false, "Failed to delete list entry.");
       return;

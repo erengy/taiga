@@ -30,9 +30,10 @@
 
 namespace sync::myanimelist {
 
-bool Service::retryOnTokenExpiry(QRestReply& reply, const std::function<void()>& retry) {
+bool Service::retryOnTokenExpiry(QRestReply& reply, const std::function<void()>& retry,
+                                 const std::function<void()>& onFailure) {
   if (!isTokenExpired(reply)) return false;
-  refreshAccessToken(retry);
+  refreshAccessToken(retry, onFailure);
   return true;
 }
 
@@ -76,12 +77,14 @@ void Service::requestAccessToken(const QString& authorizationCode, const QString
   manager_.post(request, taiga::formUrlEncode(body), this, callback);
 }
 
-void Service::refreshAccessToken(const std::function<void()>& onSuccess) {
+void Service::refreshAccessToken(const std::function<void()>& onSuccess,
+                                 const std::function<void()>& onFailure) {
   const auto refreshToken = taiga::accounts()->myanimelistRefreshToken();
 
   if (refreshToken.empty()) {
     emit errorOccurred("Refresh token is unavailable.");
     emit authenticationCompleted(false);
+    if (onFailure) onFailure();
     return;
   }
 
@@ -94,10 +97,11 @@ void Service::refreshAccessToken(const std::function<void()>& onSuccess) {
       {"refresh_token", QString::fromStdString(refreshToken)},
   };
 
-  const auto callback = [this, onSuccess](QRestReply& reply) {
+  const auto callback = [this, onSuccess, onFailure](QRestReply& reply) {
     if (isError(reply)) {
       handleError(*this, reply);
       emit authenticationCompleted(false);
+      if (onFailure) onFailure();
       return;
     }
 
@@ -105,6 +109,7 @@ void Service::refreshAccessToken(const std::function<void()>& onSuccess) {
     if (!json) {
       handleError(*this, reply, "Could not parse authentication data.");
       emit authenticationCompleted(false);
+      if (onFailure) onFailure();
       return;
     }
 
