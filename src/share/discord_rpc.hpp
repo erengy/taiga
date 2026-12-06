@@ -80,7 +80,8 @@ class ActivityManager final : public QObject {
   Q_DISABLE_COPY_MOVE(ActivityManager)
 
 public:
-  ActivityManager(const QString& applicationId, QObject* parent = nullptr);
+  // Takes ownership of `client`, which connects to Discord.
+  explicit ActivityManager(ipc::Client* client, QObject* parent = nullptr);
   ~ActivityManager() override = default;
 
   // Connects to Discord, and keeps reconnecting until closed.

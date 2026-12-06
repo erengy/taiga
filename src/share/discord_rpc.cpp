@@ -52,8 +52,10 @@ void insertString(QJsonObject& object, const QString& key, const QString& value)
 
 }  // namespace
 
-ActivityManager::ActivityManager(const QString& applicationId, QObject* parent)
-    : QObject{parent}, client_{new ipc::Client{applicationId, this}} {
+ActivityManager::ActivityManager(ipc::Client* client, QObject* parent)
+    : QObject{parent}, client_{client} {
+  client_->setParent(this);
+
   // A new connection starts without an activity.
   connect(client_, &ipc::Client::ready, this, [this]() {
     if (activity_) sendActivity();

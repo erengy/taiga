@@ -27,6 +27,7 @@
 #include "media/anime_db.hpp"
 #include "media/anime_utils.hpp"
 #include "media/settings.hpp"
+#include "share/discord_ipc.hpp"
 #include "share/event.hpp"
 #include "share/settings.hpp"
 #include "sync/service.hpp"
@@ -56,7 +57,8 @@ QString formatEpisode(const track::Episode& episode, const int episodeCount) {
 
 Presence::Presence(QObject* parent)
     : QObject{parent},
-      activityManager_{new ActivityManager{QString::fromLatin1(kApplicationId), this}},
+      activityManager_{
+          new ActivityManager{new ipc::Client{QString::fromLatin1(kApplicationId)}, this}},
       updateTimer_{new QTimer{this}} {
   // Discord rate-limits activity updates, and players can report changes in quick succession.
   updateTimer_->setSingleShot(true);
