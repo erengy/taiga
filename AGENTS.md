@@ -37,6 +37,7 @@ docs/            documentation
 cmake/           CMake modules
 scripts/         developer scripts
 setup/           NSIS installer
+tests/           Qt Test unit tests, in folders mirroring src/
 ```
 
 ## Code style
@@ -55,9 +56,18 @@ setup/           NSIS installer
 
 See [BUILDING.md](BUILDING.md). With MSVC, each tool call starts a new shell, so chain the environment script with every `cmake` call: `. .\scripts\vcvars.ps1; cmake --build --preset msvc-x64-release`.
 
+## Testing
+
+Tests use Qt Test and are built with the project. Run them with the test preset that matches the build preset (e.g. `ctest --preset gcc-x64-release`). With MSVC, chain the environment script as for building.
+
+- Each test is `<name>_test.cpp` in the folder under `tests/` that mirrors the `src/` folder it tests, registered in `tests/CMakeLists.txt` with the libraries it needs.
+- Each test builds to an executable in `build/<preset>/tests/<Config>/`, which takes Qt Test's arguments (e.g. a test function's name to run only that one).
+- Tests that read or write data use `test::DataFolder` (`tests/utils/data_folder.hpp`), so they never touch real user data.
+- When a test runs into a problem in the code it tests, fix the code instead of working around it in the test.
+
 ## Before finishing a change
 
-1. Build it (see [Building](#building)) with no new warnings. There's no test suite or CI, so this is how changes are verified. Don't run the app yourself, since it works with real user data and accounts.
+1. Build it (see [Building](#building)) with no new warnings, and run the tests (see [Testing](#testing)). There's no CI, so this is how changes are verified. Don't run the app yourself, since it works with real user data and accounts.
 2. Run `sh scripts/check.sh` (on Windows, from Git Bash, not WSL). Fix all findings (see [Code style](#code-style)). If it changed anything or you fixed findings, build again.
 
 ## Git usage

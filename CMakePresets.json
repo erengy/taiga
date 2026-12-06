@@ -117,5 +117,54 @@
       "configurePreset": "msvc-arm64",
       "configuration": "RelWithDebInfo"
     }
+  ],
+  "testPresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "windows",
+      "hidden": true,
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "clang-x64-debug",
+      "inherits": "base",
+      "configurePreset": "clang-x64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "clang-x64-release",
+      "inherits": "base",
+      "configurePreset": "clang-x64",
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "gcc-x64-debug",
+      "inherits": "base",
+      "configurePreset": "gcc-x64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "gcc-x64-release",
+      "inherits": "base",
+      "configurePreset": "gcc-x64",
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "msvc-x64-debug",
+      "inherits": "windows",
+      "configurePreset": "msvc-x64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "msvc-x64-release",
+      "inherits": "windows",
+      "configurePreset": "msvc-x64",
+      "configuration": "RelWithDebInfo"
+    }
   ]
 }

@@ -1,6 +1,6 @@
 # Code style
 
-Conventions for first-party code under `src/` (everything except `src/v1/`). Formatting, `#include` order and identifier naming are defined in `.clang-format` and `.clang-tidy`, which are the reference for those rules. This document covers how to run the tools and the conventions they don't check.
+Conventions for first-party code under `src/` (everything except `src/v1/`) and `tests/`. Formatting, `#include` order and identifier naming are defined in `.clang-format` and `.clang-tidy`, which are the reference for those rules. This document covers how to run the tools and the conventions they don't check.
 
 ## Conventions
 

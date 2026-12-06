@@ -50,7 +50,7 @@ Checks: >
 # - readability-make-member-function-const: suggests const for methods that change global state
 # - readability-redundant-access-specifiers: flags Qt's `public slots:` after `public:`
 # - readability-simplify-boolean-expr: explicit `return true;  // reason` branches read better
-HeaderFilterRegex: '.*[/\\]src[/\\](app|base|compat|gui|media|share|sync|taiga|track)[/\\].*'
+HeaderFilterRegex: '.*[/\\](src[/\\](app|base|compat|gui|media|share|sync|taiga|track)|tests[/\\][a-z_]+)[/\\].*'
 CheckOptions:
   # Types
   readability-identifier-naming.ClassCase: CamelCase
@@ -68,6 +68,8 @@ CheckOptions:
   # Functions
   readability-identifier-naming.FunctionCase: camelBack
   readability-identifier-naming.MethodCase: camelBack
+  # Qt Test's data functions are named after their test (`normalize_data`)
+  readability-identifier-naming.MethodIgnoredRegexp: '^[a-z][a-zA-Z0-9]*_data$'
   # Variables
   readability-identifier-naming.VariableCase: camelBack
   readability-identifier-naming.ParameterCase: camelBack

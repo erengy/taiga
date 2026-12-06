@@ -1,0 +1,20 @@
+include(TaigaTest)
+
+add_library(taiga-test-utils STATIC)
+
+target_sources(taiga-test-utils PRIVATE
+	utils/data_folder.cpp
+	utils/data_folder.hpp
+)
+
+target_include_directories(taiga-test-utils PUBLIC
+	${CMAKE_SOURCE_DIR}/src
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_link_libraries(taiga-test-utils PUBLIC
+	Qt6::Core
+	Qt6::Test
+	taiga-config
+	taiga-core
+)

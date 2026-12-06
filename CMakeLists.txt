@@ -16,6 +16,7 @@ if (NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
 	set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)
 endif()
 
+option(TAIGA_ENABLE_TESTS "Build tests" ON)
 option(TAIGA_PORTABLE "Portable mode" ON)
 
 include(CompileCommands)
@@ -24,3 +25,8 @@ include(TaigaConfig)
 
 add_subdirectory(deps)
 add_subdirectory(src)
+
+if (TAIGA_ENABLE_TESTS)
+	enable_testing()
+	add_subdirectory(tests)
+endif()

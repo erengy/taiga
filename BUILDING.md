@@ -31,7 +31,7 @@ If Qt isn't installed system-wide, point the `QTDIR` environment variable (or `-
 Configure with the preset for your compiler (`msvc-x64`, `clang-x64` or `gcc-x64`), then build with a build preset, which adds `-debug` or `-release`. `cmake --list-presets` lists them all.
 
 ```sh
-cmake --preset gcc-x64
+cmake --preset gcc-x64  # add -DTAIGA_ENABLE_TESTS=OFF to skip building tests
 cmake --build --preset gcc-x64-release
 ```
 

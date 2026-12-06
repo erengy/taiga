@@ -1,5 +1,5 @@
 #!/bin/sh
-# Formats and checks changed C++ files under src/ (excluding src/v1/):
+# Formats and checks changed C++ files under src/ (excluding src/v1/) and tests/:
 #
 #   sh scripts/check.sh                  # files changed in git (staged, unstaged, untracked)
 #   sh scripts/check.sh src/foo/bar.cpp  # specific files
@@ -15,8 +15,10 @@
 #
 # clang-tidy and clazy run on files in parallel. They use
 # build/compile_commands.json, which every build copies there from its preset's
-# build directory, so build the project first. Exits with 1 if a header is
-# missing, a layer is crossed, or clang-tidy or clazy report anything.
+# build directory, so build the project first. Tests are only in it when
+# they're built (TAIGA_ENABLE_TESTS), otherwise both skip them. Exits with 1 if
+# a header is missing, a layer is crossed, or clang-tidy or clazy report
+# anything.
 
 set -u
 
@@ -41,7 +43,7 @@ changed=$(git diff --name-only --diff-filter=d HEAD; git ls-files --others --exc
 if [ $# -eq 0 ]; then
   files=$changed
 fi
-files=$(printf '%s\n' "$files" | grep -E '^src/.*\.(cpp|hpp|h)$' | grep -v '^src/v1/' | sort -u)
+files=$(printf '%s\n' "$files" | grep -E '^(src|tests)/.*\.(cpp|hpp|h)$' | grep -v '^src/v1/' | sort -u)
 
 if [ -z "$files" ]; then
   echo "No C++ files to check."
@@ -108,6 +110,15 @@ $(source_for_header "$header")"
 done
 sources=$(printf '%s\n' "$sources" | grep -v '^$' | sort -u)
 
+skipped=
+for source in $(printf '%s\n' "$sources" | grep '^tests/'); do
+  grep -qF "/$source\"" build/compile_commands.json || skipped="$skipped$source
+"
+done
+if [ -n "$skipped" ]; then
+  sources=$(printf '%s\n' "$sources" | grep -vxF "$skipped")
+fi
+
 export MSYS_NO_PATHCONV=1
 failed=0
 
@@ -143,6 +154,7 @@ linked_folders() {
 
 echo "== layers ($count files)"
 for file in $files; do
+  case "$file" in src/*) ;; *) continue ;; esac
   folder=${file#src/}
   folder=${folder%%/*}
   case "$folder" in app | gui) continue ;; esac
@@ -184,6 +196,11 @@ if [ -n "$sources" ]; then
   echo "== clazy ($count files)"
   wait "$clazy_pid" || failed=1
   cat "$clazy_output"
+fi
+
+if [ -n "$skipped" ]; then
+  echo "Skipped clang-tidy and clazy on tests that aren't built (TAIGA_ENABLE_TESTS is off):"
+  printf '%s' "$skipped"
 fi
 
 if [ "$failed" -ne 0 ]; then
