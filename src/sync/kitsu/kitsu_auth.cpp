@@ -51,6 +51,7 @@ bool Service::retryOnTokenExpiry(QRestReply& reply, const std::function<void()>&
 
 void Service::authenticateUser() {
   QNetworkRequest request{QUrl{kTokenUrl}};
+  request.setHeaders(taiga::NetworkAccessManager::commonHeaders());
   request.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
 
   auto username = taiga::accounts()->kitsuEmail();
@@ -105,6 +106,7 @@ void Service::refreshAccessToken(const std::function<void()>& onSuccess,
   }
 
   QNetworkRequest request{QUrl{kTokenUrl}};
+  request.setHeaders(taiga::NetworkAccessManager::commonHeaders());
   request.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
 
   const taiga::NameValuePairs body{
