@@ -9,7 +9,7 @@
 
 ## Links
 
-- [Changelog](https://github.com/erengy/taiga/wiki/Changelog)
+- [Changelog](CHANGELOG.md)
 - [Contribution guidelines](https://github.com/erengy/taiga/wiki/Guidelines)
 - [How to compile](BUILDING.md)
 
