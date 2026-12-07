@@ -13,7 +13,7 @@
 ## Links
 
 - [Changelog](CHANGELOG.md)
-- [Contribution guidelines](https://github.com/erengy/taiga/wiki/Guidelines)
+- [Contribution guidelines](CONTRIBUTING.md)
 - [How to build](BUILDING.md)
 
 ### Related projects
