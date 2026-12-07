@@ -37,6 +37,12 @@ cmake --build --preset gcc-x64-release
 
 The executable goes to `bin/<preset>/<Config>/` (e.g. `bin/gcc-x64/RelWithDebInfo/`).
 
+Run the tests with the test preset that matches the build preset:
+
+```sh
+ctest --preset gcc-x64-release
+```
+
 ## Windows
 
 ### Setup
