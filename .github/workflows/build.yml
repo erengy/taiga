@@ -1,0 +1,289 @@
+# Builds the Windows x64 and ARM64 executables, deploys the Qt dependencies
+# with scripts/deploy.ps1, and publishes each build as a portable archive along
+# with its SHA-256 checksum. These are CI builds, not releases.
+
+name: Build
+
+on:
+  push:
+    branches: [v2]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Qt version installed in CI. Only the major/minor floor is enforced by the
+  # build itself (cmake/QtSetup.cmake: qt_standard_project_setup(REQUIRES 6.10)),
+  # so any compatible 6.10 patch release can be used here.
+  QT_VERSION: '6.10.3'
+  # aqtinstall cannot install the Qt 6.10 ARM64 cross-compiled archives as of
+  # 3.3.0; the fix is merged but unreleased:
+  # https://github.com/miurahr/aqtinstall/issues/998
+  # Pinned to a commit (2026-11-25); switch to a release once aqtinstall ships
+  # the fix.
+  AQT_SOURCE: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    runs-on: windows-latest
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            msvc-arch: x64
+            pe-machine: x64
+          - arch: arm64
+            msvc-arch: x64_arm64
+            pe-machine: ARM64
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Set up MSVC Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.msvc-arch }}
+
+      # Pin the interpreter instead of depending on whatever Python the runner
+      # image happens to ship: aqt's dependencies have prebuilt wheels for
+      # 3.12, but not for 3.15+, and building them from source fails inside the
+      # ARM64 cross-compiler environment.
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # The ARM64 build uses the x64 install's host tools (moc, windeployqt),
+      # because the ARM64 package's tools don't run on x64 hosts. Both builds
+      # therefore need the x64 install; only the ARM64 build needs the ARM64 one
+      # (see BUILDING.md).
+      - name: Install Qt (x64)
+        id: qt-host
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          modules: qtimageformats
+          dir: ${{ runner.temp }}/qt-x64
+          cache: true
+          set-env: false
+          setup-python: false
+          aqtsource: ${{ env.AQT_SOURCE }}
+
+      - name: Install Qt (ARM64)
+        id: qt-arm64
+        if: matrix.arch == 'arm64'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_arm64_cross_compiled
+          modules: qtimageformats
+          dir: ${{ runner.temp }}/qt-arm64
+          cache: true
+          set-env: false
+          setup-python: false
+          aqtsource: ${{ env.AQT_SOURCE }}
+
+      - name: Point the build to the Qt installations
+        shell: pwsh
+        run: |
+          # The presets read these (BUILDING.md): QTDIR for both targets, plus
+          # QTDIR_ARM64 for the ARM64 libraries. CMAKE_PREFIX_PATH is no
+          # substitute for either.
+          "QTDIR=${{ steps.qt-host.outputs.qt-root-dir }}" >> $env:GITHUB_ENV
+          if ('${{ matrix.arch }}' -eq 'arm64') {
+            "QTDIR_ARM64=${{ steps.qt-arm64.outputs.qt-root-dir }}" >> $env:GITHUB_ENV
+          }
+
+      - name: Determine version
+        id: meta
+        shell: pwsh
+        run: |
+          # src/taiga/config.h is the source of truth for the application
+          # version (setup/Taiga.nsi reads it too); project(VERSION) cannot
+          # carry the pre-release suffix.
+          $config = Get-Content src/taiga/config.h -Raw
+
+          function Get-VersionPart([string] $Name) {
+            $match = [regex]::Match($config, "(?m)^#define\s+$Name\s+(\S+)")
+            if (-not $match.Success) {
+              throw "$Name not found in src/taiga/config.h"
+            }
+            return $match.Groups[1].Value.Trim('"')
+          }
+
+          $version = '{0}.{1}.{2}' -f (Get-VersionPart 'TAIGA_VERSION_MAJOR'),
+                                      (Get-VersionPart 'TAIGA_VERSION_MINOR'),
+                                      (Get-VersionPart 'TAIGA_VERSION_PATCH')
+          $pre = Get-VersionPart 'TAIGA_VERSION_PRE'
+          if ($pre) {
+            $version = "$version-$pre"
+          }
+
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $name = "taiga-$version-${{ matrix.arch }}-$sha"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "name=$name" >> $env:GITHUB_OUTPUT
+          Write-Output "Version: $version"
+          Write-Output "Artifact name: $name"
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Configure
+        # RelWithDebInfo is the release configuration of the presets.
+        # sccache cannot cache MSVC /Zi compilations, so switch the debug
+        # information to /Z7, which it can cache.
+        run: >
+          cmake --preset msvc-${{ matrix.arch }}
+          -DTAIGA_ENABLE_TESTS=OFF
+          -DCMAKE_C_COMPILER_LAUNCHER=sccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+          -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded
+
+      - name: Build
+        run: cmake --build --preset msvc-${{ matrix.arch }}-release
+
+      - name: Deploy Qt dependencies
+        shell: pwsh
+        run: .\scripts\deploy.ps1 -Preset msvc-${{ matrix.arch }} -Config RelWithDebInfo
+
+      - name: Verify deployment
+        shell: pwsh
+        run: |
+          $dir = "bin/msvc-${{ matrix.arch }}/RelWithDebInfo"
+          $expected = '${{ matrix.pe-machine }}'
+          $errors = [System.Collections.Generic.List[string]]::new()
+
+          # Read the machine type from the PE header rather than depending on
+          # dumpbin: it catches a deployment that mixed in libraries of the
+          # wrong architecture, which would otherwise fail only on the target
+          # machine.
+          function Get-PeMachine([string] $Path) {
+            $stream = [System.IO.File]::OpenRead($Path)
+            try {
+              $reader = [System.IO.BinaryReader]::new($stream)
+              if ($reader.ReadUInt16() -ne 0x5A4D) { return $null }  # MZ
+              $stream.Position = 0x3C
+              $peOffset = $reader.ReadUInt32()
+              $stream.Position = $peOffset
+              if ($reader.ReadUInt32() -ne 0x00004550) { return $null }  # PE\0\0
+              switch ($reader.ReadUInt16()) {
+                0x8664 { return 'x64' }
+                0xAA64 { return 'ARM64' }
+                0x014C { return 'x86' }
+                0x01C4 { return 'ARM' }
+                default { return 'unknown' }
+              }
+            } finally {
+              $stream.Dispose()
+            }
+          }
+
+          foreach ($file in 'Taiga.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll',
+                            'plugins/platforms/qwindows.dll',
+                            'plugins/sqldrivers/qsqlite.dll',
+                            'plugins/imageformats/qsvg.dll') {
+            $path = Join-Path $dir $file
+            if (-not (Test-Path $path)) {
+              $errors.Add("$file is missing (was it deployed?)")
+              continue
+            }
+            $machine = Get-PeMachine $path
+            if (-not $machine) {
+              $errors.Add("Could not read the machine type of $file")
+            } elseif ($machine -ne $expected) {
+              $errors.Add("$file is $machine, expected $expected")
+            }
+          }
+
+          $exeVersion = (Get-Item (Join-Path $dir 'Taiga.exe')).VersionInfo.ProductVersion
+          $expectedVersion = '${{ steps.meta.outputs.version }}'.Split('-')[0]
+          if (-not $exeVersion.StartsWith($expectedVersion)) {
+            $errors.Add("Taiga.exe reports version $exeVersion, expected $expectedVersion")
+          }
+          Write-Output "Taiga.exe reports version $exeVersion"
+
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Output "::error::$_" }
+            exit 1
+          }
+          Write-Output "Deployment verified for $expected"
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $dir = "bin/msvc-${{ matrix.arch }}/RelWithDebInfo"
+          $name = "${{ steps.meta.outputs.name }}"
+          $version = "${{ steps.meta.outputs.version }}"
+          $stage = Join-Path $env:RUNNER_TEMP $name
+
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item -Path "$dir/*" -Destination $stage -Recurse
+          # PDB and linker intermediates (incremental links, import libraries)
+          # are build leftovers; the archive is meant for users, not for
+          # debugging, and the .ilk file alone is tens of megabytes.
+          Get-ChildItem -Path $stage -Recurse -Include '*.pdb', '*.ilk', '*.exp' | Remove-Item -Force
+
+          Copy-Item LICENSE (Join-Path $stage 'LICENSE')
+          $readme = @(
+            "Taiga $version (${{ matrix.arch }})",
+            "Built from ${{ github.sha }} with Qt $env:QT_VERSION.",
+            "",
+            "This is a CI build, not a release.",
+            "",
+            "Taiga is licensed under the GNU GPL v3 or later; see LICENSE.",
+            "The corresponding source is available at",
+            "https://github.com/erengy/taiga/commit/${{ github.sha }}",
+            "",
+            "This is a portable build: settings and the database live in a",
+            "data folder next to Taiga.exe, so extract the archive to a",
+            "writable location (not Program Files) and keep that folder.",
+            "",
+            "The Qt libraries are included, but the Microsoft Visual C++",
+            "2015-2022 Redistributable is not: install it once from",
+            "https://aka.ms/vs/17/release/vc_redist.${{ matrix.arch }}.exe",
+            "if Taiga.exe fails to start."
+          )
+          Set-Content (Join-Path $stage 'README.txt') -Value $readme -Encoding utf8
+
+          $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
+          Compress-Archive -Path $stage -DestinationPath $zip
+
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Set-Content "$zip.sha256" -Encoding ascii
+          "### $name" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "SHA256: ``$hash``" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          # Uploading the zip as-is (the file name is used as the artifact
+          # name); without this the artifact would be a zip inside a zip
+          path: ${{ runner.temp }}/${{ steps.meta.outputs.name }}.zip
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload checksum
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/${{ steps.meta.outputs.name }}.zip.sha256
+          archive: false
+          if-no-files-found: error
+
+      - name: Show sccache stats
+        if: always()
+        run: sccache --show-stats
