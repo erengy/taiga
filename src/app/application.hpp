@@ -51,6 +51,7 @@ protected:
 private:
   bool hasPreviousInstance();
   void activatePreviousInstance();
+  void quitPreviousInstance();
   void initLogger() const;
   void onNewConnection();
   void parseCommandLine();
@@ -58,6 +59,7 @@ private:
 
   struct Options {
     bool debug = false;
+    bool quit = false;
     bool verbose = false;
   } options_;
 

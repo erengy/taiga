@@ -21,7 +21,6 @@
 // @NOTE: Make sure to update the following files after changing the names of
 // macros defined here:
 //
-// - /setup/Taiga.iss
 // - /src/resources/taiga.rc
 
 // Relative path to avoid RC1015 error with version.rc

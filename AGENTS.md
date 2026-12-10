@@ -36,7 +36,7 @@ docs/            documentation
 
 cmake/           CMake modules
 scripts/         developer scripts
-setup/           NSIS installer
+setup/           Inno Setup installer
 tests/           Qt Test unit tests, in folders mirroring src/
 ```
 
