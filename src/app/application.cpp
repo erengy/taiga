@@ -76,6 +76,11 @@ int Application::run() {
     qDebug() << "Options:" << parser_.optionNames().join(", ");
   }
 
+  if (options_.quit) {
+    quitPreviousInstance();
+    return 0;
+  }
+
   if (hasPreviousInstance()) {
     activatePreviousInstance();
     qDebug() << "Another instance of Taiga is running.";
@@ -178,6 +183,20 @@ void Application::activatePreviousInstance() {
   socket.waitForConnected(std::chrono::milliseconds(1000).count());
 }
 
+void Application::quitPreviousInstance() {
+  QLocalSocket socket;
+  socket.connectToServer(TAIGA_APP_NAME);
+
+  if (!socket.waitForConnected(std::chrono::milliseconds(1000).count())) return;
+
+  socket.write("quit");
+  socket.flush();
+
+  // The instance exits after receiving the command. Waiting for it to close the
+  // connection lets callers (such as the installer) know that it is gone.
+  socket.waitForDisconnected(std::chrono::milliseconds(5000).count());
+}
+
 void Application::initLogger() const {
   const auto directory = u"%1/logs"_s.arg(taiga::getDataPath());
   QDir().mkpath(directory);
@@ -190,7 +209,14 @@ void Application::initLogger() const {
 
 void Application::onNewConnection() {
   while (auto socket = localServer_.nextPendingConnection()) {
+    socket->waitForReadyRead(std::chrono::milliseconds(1000).count());
+    const auto command = QString::fromUtf8(socket->readAll()).trimmed();
     socket->deleteLater();
+
+    if (command == u"quit"_s) {
+      QMetaObject::invokeMethod(this, &QApplication::quit, Qt::QueuedConnection);
+      return;
+    }
   }
   if (window_) {
     window_->displayWindow();
@@ -200,6 +226,7 @@ void Application::onNewConnection() {
 void Application::parseCommandLine() {
   parser_.addOptions({
       {"debug", QCoreApplication::translate("main", "Enable debug mode")},
+      {"quit", QCoreApplication::translate("main", "Quit the running instance")},
       {"verbose", QCoreApplication::translate("main", "Enable verbose output")},
   });
 
@@ -212,6 +239,7 @@ void Application::parseCommandLine() {
   options_.debug = parser_.isSet("debug");
 #endif
   options_.verbose = parser_.isSet("verbose");
+  options_.quit = parser_.isSet("quit");
 }
 
 }  // namespace app

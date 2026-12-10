@@ -90,3 +90,39 @@ To run the executable outside a Qt environment, `scripts/deploy.ps1` copies the 
 .\scripts\deploy.ps1 -Preset msvc-arm64      # bin\msvc-arm64\RelWithDebInfo
 .\scripts\deploy.ps1 -DryRun                 # only show what would be copied
 ```
+
+### Packaging the installer
+
+The installer is an Inno Setup script, `setup/Taiga.iss`. Stage the release build
+with the compiler runtime included, since the target machine may not have Visual
+Studio or the VC++ redistributable, then compile the script:
+
+```powershell
+.\scripts\deploy.ps1 -Runtime
+iscc setup\Taiga.iss
+```
+
+`iscc` is the Inno Setup compiler; add its folder to `PATH` or run `ISCC.exe`
+from the Inno Setup installation.
+
+The setup program is written to `bin\Taiga-<version>-<arch>-Setup.exe`. Its
+version comes from the version resource of `Taiga.exe`, and the staged files
+come from `bin\msvc-x64\RelWithDebInfo` unless `-DStageDir` points elsewhere:
+
+```powershell
+iscc /DStageDir=..\bin\msvc-x64\RelWithDebInfo setup\Taiga.iss
+```
+
+For ARM64, deploy and build the ARM64 configuration, then pass the architecture:
+
+```powershell
+.\scripts\deploy.ps1 -Preset msvc-arm64 -Runtime
+iscc /DArch=arm64 setup\Taiga.iss
+```
+
+`-DArch=arm64` selects `bin\msvc-arm64\RelWithDebInfo` and restricts the
+installer to ARM64 Windows. Inno Setup 6.3 or later is required.
+
+The default build keeps its settings, anime list and watch history in a `data`
+folder next to the executable (`TAIGA_PORTABLE`), which is why the installer
+installs per user and warns about installing under Program Files.

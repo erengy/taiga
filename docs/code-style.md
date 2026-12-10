@@ -16,7 +16,7 @@ These aren't checked by any tool:
 
 ## Files and line endings
 
-- **LF** everywhere, enforced by `.gitattributes` (`eol=lf`, independent of `core.autocrlf`) and `.editorconfig`. The only exception is `setup/Taiga.nsi`, which stays CRLF (`-text`).
+- **LF** everywhere, enforced by `.gitattributes` (`eol=lf`, independent of `core.autocrlf`) and `.editorconfig`.
 - `.editorconfig`: UTF-8, final newline, 2-space indent (spaces) for C++.
 
 ## Checking changes
