@@ -18,17 +18,17 @@
 
 #include "accounts.hpp"
 
+#include <QCoreApplication>
+
 #include "base/string.hpp"
-#include "sync/anilist/anilist_ratings.hpp"
-#include "sync/kitsu/kitsu_ratings.hpp"
 #include "taiga/path.hpp"
 
 namespace taiga {
 
-Accounts::Accounts() : QObject{} {}
+Accounts::Accounts(QObject* parent) : QObject{parent} {}
 
 QString Accounts::fileName() const {
-  return u"%1/accounts.json"_s.arg(get_data_path());
+  return u"%1/accounts.json"_s.arg(getDataPath());
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -37,9 +37,8 @@ bool Accounts::anilistAuthenticated() const {
   return value("anilist.authenticated").toBool();
 }
 
-sync::anilist::RatingSystem Accounts::anilistRatingSystem() const {
-  const auto ratingSystem = value("anilist.ratingSystem").toString();
-  return sync::anilist::parseRatingSystem(ratingSystem);
+std::string Accounts::anilistRatingSystem() const {
+  return value("anilist.ratingSystem").toString().toStdString();
 }
 
 std::string Accounts::anilistUsername() const {
@@ -66,9 +65,8 @@ std::string Accounts::kitsuEmail() const {
   return value("kitsu.email").toString().toStdString();
 }
 
-sync::kitsu::RatingSystem Accounts::kitsuRatingSystem() const {
-  const auto ratingSystem = value("kitsu.ratingSystem").toString();
-  return sync::kitsu::parseRatingSystem(ratingSystem);
+std::string Accounts::kitsuRatingSystem() const {
+  return value("kitsu.ratingSystem").toString().toStdString();
 }
 
 std::string Accounts::kitsuRefreshToken() const {
@@ -127,6 +125,23 @@ void Accounts::setKitsuAuthenticated(bool authenticated) {
   emit authenticationChanged(authenticated);
 }
 
+void Accounts::setKitsuCredentials(const std::string& email, const std::string& username,
+                                   const std::string& password) {
+  if (email == kitsuEmail() && username == kitsuUsername() && password == kitsuPassword()) {
+    return;
+  }
+
+  setKitsuEmail(email);
+  setKitsuUsername(username);
+  setKitsuPassword(password);
+
+  // Session data belongs to the previous credentials
+  setKitsuAccessToken({});
+  setKitsuRefreshToken({});
+  setKitsuUserId({});
+  setKitsuAuthenticated(false);
+}
+
 void Accounts::setKitsuAccessToken(const std::string& accessToken) const {
   setValue("kitsu.accessToken", accessToken);
 }
@@ -183,6 +198,11 @@ std::string Accounts::serviceUsername(const std::string& service) const {
   if (service == "kitsu") return kitsuUsername();
   if (service == "myanimelist") return myanimelistUsername();
   return {};
+}
+
+Accounts* accounts() {
+  static auto instance = new Accounts{qApp};
+  return instance;
 }
 
 }  // namespace taiga

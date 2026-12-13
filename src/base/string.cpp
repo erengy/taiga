@@ -19,6 +19,7 @@
 #include "string.hpp"
 
 #include <QRegularExpression>
+#include <charconv>
 #include <nstd/string.hpp>
 #include <ranges>
 
@@ -33,23 +34,23 @@ QString joinStrings(const std::vector<std::string>& list, QString placeholder) {
 }
 
 void removeHtmlTags(QString& str) {
-  static const QRegularExpression re{"<[a-z/]+>"};
+  static const QRegularExpression re{"<[^<>]+>"};
   str.remove(re);
 }
 
 QString& replaceWholeWord(QString& str, const QString& before, const QString& after) {
-  static constexpr auto is_boundary = [](const QChar& c) { return c.isSpace() || c.isPunct(); };
+  static constexpr auto isBoundary = [](const QChar& c) { return c.isSpace() || c.isPunct(); };
 
-  const auto is_whole_word = [&str, &before](qsizetype pos) {
-    if (pos == 0 || is_boundary(str.at(pos - 1))) {
-      const qsizetype pos_end = pos + before.size();
-      if (pos_end >= str.size() || is_boundary(str.at(pos_end))) return true;
+  const auto isWholeWord = [&str, &before](qsizetype pos) {
+    if (pos == 0 || isBoundary(str.at(pos - 1))) {
+      const qsizetype posEnd = pos + before.size();
+      if (posEnd >= str.size() || isBoundary(str.at(posEnd))) return true;
     }
     return false;
   };
 
   for (auto pos = str.indexOf(before); pos != -1; pos = str.indexOf(before, pos)) {
-    if (!is_whole_word(pos)) {
+    if (!isWholeWord(pos)) {
       pos += before.size();
     } else {
       str.replace(pos, before.size(), after);
@@ -64,8 +65,18 @@ QString& replaceWholeWord(QString& str, const QString& before, const QString& af
   return QString::fromStdString(value).toInt();
 };
 
+[[nodiscard]] int toLeadingInt(const std::string& value) {
+  int number = 0;
+  std::from_chars(value.data(), value.data() + value.size(), number);
+  return number;
+}
+
 [[nodiscard]] std::string toStdString(const QString& s) {
   return s.toStdString();
+}
+
+QStringList toStringList(const std::vector<std::string>& list) {
+  return list | std::views::transform(QString::fromStdString) | std::ranges::to<QStringList>();
 }
 
 std::vector<std::string> toVector(const QStringList& list) {

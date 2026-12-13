@@ -18,10 +18,10 @@
 
 #pragma once
 
-#include <QApplication>
 #include <QObject>
 #include <QTimer>
 #include <anisthesia.hpp>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <vector>
@@ -29,6 +29,21 @@
 #include "track/episode.hpp"
 
 namespace track::media {
+
+struct PlayerWindow {
+  anisthesia::Player player;
+  void* handle = nullptr;
+  anisthesia::Media media;
+};
+
+struct DetectedMedia {
+  PlayerWindow window;
+  Episode episode;
+  std::optional<std::string> file;
+};
+
+std::optional<DetectedMedia> detectMedia(std::vector<PlayerWindow> windows,
+                                         const void* previousHandle);
 
 class Detection final : public QObject {
   Q_OBJECT
@@ -48,14 +63,13 @@ public:
   bool init();
 
   bool isEnabled() const;
-  void setEnabled(bool enabled);
 
   bool isMediaIdentified() const;
   bool isPlayerFocused() const;
   void setCurrentEpisodeAnimeId(int animeId);
 
 signals:
-  void currentEpisodeChanged(std::optional<Episode> media) const;
+  void currentEpisodeChanged(std::optional<track::Episode> media);
 
 private:
   void setPollingEnabled(bool enabled);
@@ -66,6 +80,7 @@ private:
 
   std::optional<Episode> currentEpisode_;
   std::optional<media_t> currentMedia_;
+  std::optional<std::string> currentFile_;
   std::optional<player_t> currentPlayer_;
   void* currentWindowHandle_ = nullptr;
   std::vector<player_t> players_;
@@ -73,9 +88,6 @@ private:
   QTimer* pollTimer_;
 };
 
-inline Detection* detection() {
-  static auto detection = new Detection(qApp);
-  return detection;
-}
+Detection* detection();
 
 }  // namespace track::media

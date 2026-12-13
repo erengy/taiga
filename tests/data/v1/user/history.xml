@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<meta>
+	<version>1.4.1</version>
+</meta>
+<history>
+	<items>
+		<item anime_id="5114" episode="63" time="2023-03-03 21:30:00" />
+		<item anime_id="5114" episode="64" time="2023-03-04 22:00:15" />
+		<item anime_id="1" episode="5" time="not a time" />
+	</items>
+	<queue>
+		<item anime_id="1" mode="update" time="2024-05-10 20:00:00" episode="6" status="1" />
+		<item anime_id="5114" mode="update" time="2024-05-11 20:00:00" score="90" enable_rewatching="true" rewatched_times="3" notes="Again" date_start="2024-05-11" date_finish="2024-05-12" />
+		<item anime_id="30" mode="delete" time="2024-05-12 20:00:00" />
+	</queue>
+</history>

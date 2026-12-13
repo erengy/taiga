@@ -30,11 +30,11 @@
 namespace sync {
 
 struct QueueItem {
-  int anime_id = 0;
+  int animeId = 0;
   anime::list::Fields dirty;
   std::time_t time = 0;
-  int retry_count = 0;
-  std::string last_error;
+  int retryCount = 0;
+  std::string lastError;
 };
 
 class Queue final : public QObject {
@@ -42,9 +42,9 @@ class Queue final : public QObject {
   Q_DISABLE_COPY_MOVE(Queue)
 
 public:
-  Queue();
-  ~Queue() = default;
+  explicit Queue(QObject* parent);
 
+  bool exists() const;
   void init();
 
   void push(const int animeId, const anime::list::Fields dirty);
@@ -81,8 +81,6 @@ private:
   void bindItemToQuery(const QueueItem& item, QSqlQuery& q) const;
   QueueItem itemFromQuery(const QSqlQuery& q) const;
 
-  void migrateFromV1();
-
   void handleResult(const bool success, const QString& error, const ListEntry* remote);
   void reconcile(const int animeId, const ListEntry* remote);
 
@@ -97,6 +95,6 @@ private:
   bool modifiedWhileProcessing_ = false;
 };
 
-inline Queue queue;
+Queue* queue();
 
 }  // namespace sync

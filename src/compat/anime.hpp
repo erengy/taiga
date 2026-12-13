@@ -1,6 +1,6 @@
 /**
  * Taiga
- * Copyright (C) 2010-2024, Eren Okka
+ * Copyright (C) 2010-2026, Eren Okka
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -25,6 +25,6 @@
 
 namespace compat::v1 {
 
-QList<Anime> readAnimeDatabase(const std::string& path);
+QList<Anime> readAnimeDatabase(const std::string& path, const std::string& service);
 
 }  // namespace compat::v1

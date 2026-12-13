@@ -32,38 +32,42 @@
 #include "media/anime_list_utils.hpp"
 #include "media/anime_season.hpp"
 #include "media/anime_utils.hpp"
+#include "media/settings.hpp"
+#include "sync/list_updates.hpp"
+#include "taiga/settings_store.hpp"
 
 namespace gui {
 
-AnimeListModel::AnimeListModel(QObject* parent) : QAbstractListModel(parent) {
-  beginInsertRows({}, 0, anime::db.items().size());
-  m_ids = anime::db.items().keys();
-  endInsertRows();
-
-  connect(&imageProvider, &ImageProvider::posterChanged, this, [this](int id) {
-    if (const auto row = m_ids.indexOf(id); row > -1) {
+AnimeListModel::AnimeListModel(QObject* parent)
+    : QAbstractListModel(parent), ids_{anime::db()->items().keys()} {
+  connect(imageProvider(), &ImageProvider::posterChanged, this, [this](int id) {
+    if (const auto row = ids_.indexOf(id); row > -1) {
       emit dataChanged(index(row), index(row), {static_cast<int>(AnimeListItemDataRole::Poster)});
     }
   });
 
-  connect(&anime::db, &anime::Database::itemUpdated, this, &AnimeListModel::refreshRow);
-  connect(&anime::db, &anime::Database::itemDeleted, this, &AnimeListModel::deleteRow);
-  connect(&anime::db, &anime::Database::entryUpdated, this, &AnimeListModel::refreshRow);
-  connect(&anime::db, &anime::Database::entryDeleted, this, &AnimeListModel::refreshRow);
+  connect(anime::db(), &anime::Database::itemUpdated, this, &AnimeListModel::refreshRow);
+  connect(anime::db(), &anime::Database::itemDeleted, this, &AnimeListModel::deleteRow);
+  connect(anime::db(), &anime::Database::entryUpdated, this, &AnimeListModel::refreshRow);
+  connect(anime::db(), &anime::Database::entryDeleted, this, &AnimeListModel::refreshRow);
+
+  taiga::settingsStore()->observe(this, {anime::settings::kTitleLanguage}, [this] {
+    if (!ids_.isEmpty()) emit dataChanged(index(0, 0), index(ids_.size() - 1, NumColumns - 1));
+  });
 }
 
 void AnimeListModel::refreshRow(int id) {
-  if (const auto row = m_ids.indexOf(id); row > -1) {
-    emit dataChanged(index(row, 0), index(row, NUM_COLUMNS - 1));
+  if (const auto row = ids_.indexOf(id); row > -1) {
+    emit dataChanged(index(row, 0), index(row, NumColumns - 1));
   } else {
     addIds({id});
   }
 }
 
 void AnimeListModel::deleteRow(int id) {
-  if (const auto row = m_ids.indexOf(id); row > -1) {
+  if (const auto row = ids_.indexOf(id); row > -1) {
     beginRemoveRows({}, row, row);
-    m_ids.removeAt(row);
+    ids_.removeAt(row);
     endRemoveRows();
   }
 }
@@ -71,22 +75,22 @@ void AnimeListModel::deleteRow(int id) {
 void AnimeListModel::addIds(const QList<int>& ids) {
   QList<int> newIds;
   for (const int id : ids) {
-    if (!m_ids.contains(id)) newIds.append(id);
+    if (!ids_.contains(id)) newIds.append(id);
   }
   if (newIds.isEmpty()) return;
 
-  const int first = m_ids.size();
+  const int first = ids_.size();
   beginInsertRows({}, first, first + newIds.size() - 1);
-  m_ids.append(newIds);
+  ids_.append(newIds);
   endInsertRows();
 }
 
-int AnimeListModel::rowCount(const QModelIndex&) const {
-  return m_ids.size();
+int AnimeListModel::rowCount(const QModelIndex& parent) const {
+  return parent.isValid() ? 0 : ids_.size();
 }
 
-int AnimeListModel::columnCount(const QModelIndex&) const {
-  return NUM_COLUMNS;
+int AnimeListModel::columnCount(const QModelIndex& parent) const {
+  return parent.isValid() ? 0 : NumColumns;
 }
 
 QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
@@ -100,32 +104,32 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
   switch (role) {
     case Qt::DisplayRole:
       switch (index.column()) {
-        case COLUMN_TITLE:
+        case ColumnTitle:
           return QString::fromStdString(anime::preferredTitle(*anime));
-        case COLUMN_DURATION:
-          return formatEpisodeLength(anime->episode_length);
-        case COLUMN_REWATCHES:
-          if (entry) return entry->rewatched_times;
+        case ColumnDuration:
+          return formatEpisodeLength(anime->episodeLength);
+        case ColumnRewatches:
+          if (entry) return entry->rewatchedTimes;
           break;
-        case COLUMN_SCORE:
+        case ColumnScore:
           if (entry) return formatRating(entry->score);
           break;
-        case COLUMN_AVERAGE:
+        case ColumnAverage:
           return formatScore(anime->score);
-        case COLUMN_TYPE:
+        case ColumnType:
           return formatType(anime->type);
-        case COLUMN_SEASON:
-          return formatSeason(anime::Season(anime->date_started));
-        case COLUMN_STARTED:
-          if (entry) return formatFuzzyDate(entry->date_started);
+        case ColumnSeason:
+          return formatSeason(anime::Season(anime->dateStarted));
+        case ColumnStarted:
+          if (entry) return formatFuzzyDate(entry->dateStarted);
           break;
-        case COLUMN_COMPLETED:
-          if (entry) return formatFuzzyDate(entry->date_completed);
+        case ColumnCompleted:
+          if (entry) return formatFuzzyDate(entry->dateCompleted);
           break;
-        case COLUMN_LAST_UPDATED:
-          if (entry) return formatAsRelativeTime(entry->last_updated, "-");
+        case ColumnLastUpdated:
+          if (entry) return formatAsRelativeTime(entry->lastUpdated, "-");
           break;
-        case COLUMN_NOTES:
+        case ColumnNotes:
           if (entry) return QString::fromStdString(entry->notes);
           break;
       }
@@ -133,14 +137,14 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
 
     case Qt::ToolTipRole:
       switch (index.column()) {
-        case COLUMN_TITLE:
+        case ColumnTitle:
           return QString::fromStdString(anime::preferredTitle(*anime));
-        case COLUMN_SEASON:
-          return formatFuzzyDate(anime->date_started);
-        case COLUMN_LAST_UPDATED:
-          if (entry) return formatTimestamp(entry->last_updated);
+        case ColumnSeason:
+          return formatFuzzyDate(anime->dateStarted);
+        case ColumnLastUpdated:
+          if (entry) return formatTimestamp(entry->lastUpdated);
           break;
-        case COLUMN_NOTES:
+        case ColumnNotes:
           if (entry) return QString::fromStdString(entry->notes);
           break;
       }
@@ -148,17 +152,17 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
 
     case Qt::TextAlignmentRole: {
       switch (index.column()) {
-        case COLUMN_PROGRESS:
-        case COLUMN_REWATCHES:
-        case COLUMN_SCORE:
-        case COLUMN_AVERAGE:
-        case COLUMN_TYPE:
+        case ColumnProgress:
+        case ColumnRewatches:
+        case ColumnScore:
+        case ColumnAverage:
+        case ColumnType:
           return QVariant(Qt::AlignHCenter | Qt::AlignVCenter);
-        case COLUMN_DURATION:
-        case COLUMN_SEASON:
-        case COLUMN_STARTED:
-        case COLUMN_COMPLETED:
-        case COLUMN_LAST_UPDATED:
+        case ColumnDuration:
+        case ColumnSeason:
+        case ColumnStarted:
+        case ColumnCompleted:
+        case ColumnLastUpdated:
           return QVariant(Qt::AlignRight | Qt::AlignVCenter);
         default:
           return {};
@@ -170,29 +174,29 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
       const auto disabledTextColor =
           qApp->palette().color(QPalette::ColorGroup::Disabled, QPalette::ColorRole::Text);
       switch (index.column()) {
-        case COLUMN_AVERAGE:
+        case ColumnAverage:
           if (!anime->score) return disabledTextColor;
           break;
-        case COLUMN_DURATION:
-          if (anime->episode_length < 1) return disabledTextColor;
+        case ColumnDuration:
+          if (anime->episodeLength < 1) return disabledTextColor;
           break;
-        case COLUMN_SEASON:
-          if (!anime->date_started) return disabledTextColor;
+        case ColumnSeason:
+          if (!anime->dateStarted.year()) return disabledTextColor;
           break;
-        case COLUMN_TYPE:
+        case ColumnType:
           if (anime->type == anime::Type::Unknown) return disabledTextColor;
           break;
-        case COLUMN_SCORE:
+        case ColumnScore:
           if (entry && !entry->score) return disabledTextColor;
           break;
-        case COLUMN_STARTED:
-          if (entry && !entry->date_started) return disabledTextColor;
+        case ColumnStarted:
+          if (entry && !entry->dateStarted.year()) return disabledTextColor;
           break;
-        case COLUMN_COMPLETED:
-          if (entry && !entry->date_completed) return disabledTextColor;
+        case ColumnCompleted:
+          if (entry && !entry->dateCompleted.year()) return disabledTextColor;
           break;
-        case COLUMN_LAST_UPDATED:
-          if (entry && !entry->last_updated) return disabledTextColor;
+        case ColumnLastUpdated:
+          if (entry && !entry->lastUpdated) return disabledTextColor;
           break;
       }
       break;
@@ -205,7 +209,7 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
       return QVariant::fromValue(entry);
     }
     case static_cast<int>(AnimeListItemDataRole::Poster): {
-      return QVariant::fromValue(imageProvider.loadPoster(anime->id));
+      return QVariant::fromValue(imageProvider()->loadPoster(anime->id));
     }
   }
 
@@ -214,12 +218,12 @@ QVariant AnimeListModel::data(const QModelIndex& index, int role) const {
 
 bool AnimeListModel::setData(const QModelIndex& index, const QVariant& value, int role) {
   if (index.isValid() && role == Qt::EditRole) {
-    if (index.column() == COLUMN_SCORE) {
-      const int id = m_ids.at(index.row());
-      if (const auto entry = anime::db.entry(id)) {
+    if (index.column() == ColumnScore) {
+      const int id = ids_.at(index.row());
+      if (const auto entry = anime::db()->entry(id)) {
         auto updated = *entry;
         updated.score = value.toInt();
-        anime::list::save(updated);
+        sync::saveEntry(updated);
       }
       return true;
     }
@@ -232,18 +236,18 @@ QVariant AnimeListModel::headerData(int section, Qt::Orientation orientation, in
     case Qt::DisplayRole: {
       // clang-format off
       switch (section) {
-        case COLUMN_TITLE: return tr("Title");
-        case COLUMN_PROGRESS: return tr("Progress");
-        case COLUMN_DURATION: return tr("Duration");
-        case COLUMN_REWATCHES: return tr("Rewatches");
-        case COLUMN_SCORE: return tr("Score");
-        case COLUMN_AVERAGE: return tr("Average");
-        case COLUMN_TYPE: return tr("Type");
-        case COLUMN_SEASON: return tr("Season");
-        case COLUMN_STARTED: return tr("Started");
-        case COLUMN_COMPLETED: return tr("Completed");
-        case COLUMN_LAST_UPDATED: return tr("Last updated");
-        case COLUMN_NOTES: return tr("Notes");
+        case ColumnTitle: return tr("Title");
+        case ColumnProgress: return tr("Progress");
+        case ColumnDuration: return tr("Duration");
+        case ColumnRewatches: return tr("Rewatches");
+        case ColumnScore: return tr("Score");
+        case ColumnAverage: return tr("Average");
+        case ColumnType: return tr("Type");
+        case ColumnSeason: return tr("Season");
+        case ColumnStarted: return tr("Started");
+        case ColumnCompleted: return tr("Completed");
+        case ColumnLastUpdated: return tr("Last updated");
+        case ColumnNotes: return tr("Notes");
       }
       // clang-format on
       break;
@@ -251,17 +255,17 @@ QVariant AnimeListModel::headerData(int section, Qt::Orientation orientation, in
 
     case Qt::TextAlignmentRole: {
       switch (section) {
-        case COLUMN_PROGRESS:
-        case COLUMN_REWATCHES:
-        case COLUMN_SCORE:
-        case COLUMN_AVERAGE:
-        case COLUMN_TYPE:
+        case ColumnProgress:
+        case ColumnRewatches:
+        case ColumnScore:
+        case ColumnAverage:
+        case ColumnType:
           return QVariant(Qt::AlignHCenter | Qt::AlignVCenter);
-        case COLUMN_DURATION:
-        case COLUMN_SEASON:
-        case COLUMN_STARTED:
-        case COLUMN_COMPLETED:
-        case COLUMN_LAST_UPDATED:
+        case ColumnDuration:
+        case ColumnSeason:
+        case ColumnStarted:
+        case ColumnCompleted:
+        case ColumnLastUpdated:
           return QVariant(Qt::AlignRight | Qt::AlignVCenter);
       }
       break;
@@ -269,15 +273,15 @@ QVariant AnimeListModel::headerData(int section, Qt::Orientation orientation, in
 
     case Qt::InitialSortOrderRole: {
       switch (section) {
-        case COLUMN_PROGRESS:
-        case COLUMN_DURATION:
-        case COLUMN_REWATCHES:
-        case COLUMN_SCORE:
-        case COLUMN_AVERAGE:
-        case COLUMN_SEASON:
-        case COLUMN_STARTED:
-        case COLUMN_COMPLETED:
-        case COLUMN_LAST_UPDATED:
+        case ColumnProgress:
+        case ColumnDuration:
+        case ColumnRewatches:
+        case ColumnScore:
+        case ColumnAverage:
+        case ColumnSeason:
+        case ColumnStarted:
+        case ColumnCompleted:
+        case ColumnLastUpdated:
           return Qt::DescendingOrder;
         default:
           return Qt::AscendingOrder;
@@ -297,12 +301,12 @@ Qt::ItemFlags AnimeListModel::flags(const QModelIndex& index) const {
 
 const Anime* AnimeListModel::getAnime(const QModelIndex& index) const {
   if (!index.isValid()) return nullptr;
-  return anime::db.item(m_ids.at(index.row()));
+  return anime::db()->item(ids_.at(index.row()));
 }
 
 const ListEntry* AnimeListModel::getListEntry(const QModelIndex& index) const {
   if (!index.isValid()) return nullptr;
-  return anime::db.entry(m_ids.at(index.row()));
+  return anime::db()->entry(ids_.at(index.row()));
 }
 
 }  // namespace gui

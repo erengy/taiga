@@ -33,9 +33,10 @@ class Database final : public QObject {
   Q_DISABLE_COPY_MOVE(Database)
 
 public:
-  Database();
-  ~Database() = default;
+  explicit Database(QObject* parent);
+  ~Database() override;
 
+  bool exists() const;
   void init();
 
   const Anime* item(const int id) const;
@@ -52,14 +53,16 @@ public:
   void deleteItem(const int id);
   void deleteEntry(const int animeId);
   void updateSettings(const Settings& settings);
+  void updateSettings(const QList<Settings>& settings);
 
 signals:
   void itemUpdated(const int id);
   void entryUpdated(const int id);
-  void itemDeleted(const int id, const QString& title);
+  void itemDeleted(const int id, const Anime& item);
   void entryDeleted(const int id);
 
 private:
+  QSqlDatabase connection() const;
   QString fileName() const;
   QString sql(const QString& name) const;
 
@@ -78,17 +81,13 @@ private:
   ListEntry entryFromQuery(const QSqlQuery& q) const;
   Settings settingsFromQuery(const QSqlQuery& q) const;
 
-  void migrateItemsFromV1();
-  void migrateListEntriesFromV1();
-  void migrateSettingsFromV1();
-
-  QSqlDatabase db_;
+  QString connectionName_;
 
   QMap<int, Anime> items_;
   QMap<int, ListEntry> entries_;
   QMap<int, Settings> settings_;
 };
 
-inline Database db;
+Database* db();
 
 }  // namespace anime

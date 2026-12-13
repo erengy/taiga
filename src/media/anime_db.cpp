@@ -18,6 +18,7 @@
 
 #include "anime_db.hpp"
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -29,13 +30,8 @@
 
 #include "base/file.hpp"
 #include "base/string.hpp"
-#include "compat/anime.hpp"
-#include "compat/list.hpp"
-#include "compat/settings.hpp"
 #include "media/anime_utils.hpp"
-#include "taiga/accounts.hpp"
 #include "taiga/path.hpp"
-#include "taiga/settings.hpp"
 #include "taiga/version.hpp"
 
 namespace {
@@ -62,17 +58,23 @@ QString toJsonArray(const std::vector<std::string>& list) {
 
 namespace anime {
 
-Database::Database() : QObject{} {}
+Database::Database(QObject* parent) : QObject{parent} {}
+
+Database::~Database() {
+  if (!connectionName_.isEmpty()) QSqlDatabase::removeDatabase(connectionName_);
+}
+
+bool Database::exists() const {
+  return QFile::exists(fileName());
+}
 
 void Database::init() {
-  db_ = QSqlDatabase::addDatabase("QSQLITE");
-  db_.setDatabaseName(fileName());
+  auto db = QSqlDatabase::addDatabase("QSQLITE");
+  db.setDatabaseName(fileName());
+  connectionName_ = db.connectionName();
 
-  if (!QFile::exists(fileName())) {
+  if (!exists()) {
     createTables();
-    migrateItemsFromV1();
-    migrateListEntriesFromV1();
-    migrateSettingsFromV1();
     return;
   }
 
@@ -110,22 +112,23 @@ void Database::updateItem(const Anime& item) {
 
 void Database::updateItems(const QList<Anime>& items) {
   if (items.isEmpty()) return;
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   if (!q.prepare(sql("insertAnime"))) {
-    db_.close();
+    db.close();
     return;
   }
 
-  db_.transaction();
+  db.transaction();
   for (const auto& item : items) {
     bindItemToQuery(item, q);
     q.exec();
   }
-  db_.commit();
+  db.commit();
 
-  db_.close();
+  db.close();
 
   for (const auto& item : items) {
     items_[item.id] = item;
@@ -141,81 +144,105 @@ void Database::updateEntry(const ListEntry& entry) {
 
 void Database::updateEntries(const QList<ListEntry>& entries) {
   if (entries.isEmpty()) return;
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   if (!q.prepare(sql("insertAnimeList"))) {
-    db_.close();
+    db.close();
     return;
   }
 
-  db_.transaction();
+  db.transaction();
   for (const auto& entry : entries) {
     bindEntryToQuery(entry, q);
     q.exec();
   }
-  db_.commit();
+  db.commit();
 
-  db_.close();
+  db.close();
 
   for (const auto& entry : entries) {
-    entries_[entry.anime_id] = entry;
+    entries_[entry.animeId] = entry;
   }
   for (const auto& entry : entries) {
-    emit entryUpdated(entry.anime_id);
+    emit entryUpdated(entry.animeId);
   }
 }
 
 void Database::updateSettings(const Settings& settings) {
-  if (!db_.open()) return;
+  updateSettings(QList<Settings>{settings});
+}
 
-  QSqlQuery q{db_};
-  q.prepare(sql("insertAnimeSettings"));
-  bindSettingsToQuery(settings, q);
-  q.exec();
+void Database::updateSettings(const QList<Settings>& settings) {
+  if (settings.isEmpty()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  db_.close();
+  QSqlQuery q{db};
+  if (!q.prepare(sql("insertAnimeSettings"))) {
+    db.close();
+    return;
+  }
 
-  settings_[settings.id] = settings;
+  db.transaction();
+  for (const auto& item : settings) {
+    bindSettingsToQuery(item, q);
+    q.exec();
+  }
+  db.commit();
 
-  emit itemUpdated(settings.id);
+  db.close();
+
+  for (const auto& item : settings) {
+    settings_[item.id] = item;
+  }
+  for (const auto& item : settings) {
+    emit itemUpdated(item.id);
+  }
 }
 
 void Database::deleteItem(const int id) {
   const auto* existing = item(id);
-  const auto title = existing ? QString::fromStdString(preferredTitle(*existing)) : QString();
+  const auto deleted = existing ? *existing : Anime{.id = id};
 
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   q.prepare("DELETE FROM anime WHERE id = :id");
   q.bindValue(":id", id);
   q.exec();
 
-  db_.close();
+  db.close();
 
   items_.remove(id);
 
-  emit itemDeleted(id, title);
+  emit itemDeleted(id, deleted);
 }
 
 void Database::deleteEntry(const int animeId) {
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   q.prepare("DELETE FROM anime_list WHERE media_id = :media_id");
   q.bindValue(":media_id", animeId);
   q.exec();
 
-  db_.close();
+  db.close();
 
   entries_.remove(animeId);
 
   emit entryDeleted(animeId);
 }
 
+QSqlDatabase Database::connection() const {
+  return QSqlDatabase::database(connectionName_, false);
+}
+
 QString Database::fileName() const {
-  return u"%1/media.sqlite"_s.arg(taiga::get_data_path());
+  return u"%1/media.sqlite"_s.arg(taiga::getDataPath());
 }
 
 QString Database::sql(const QString& name) const {
@@ -223,14 +250,15 @@ QString Database::sql(const QString& name) const {
 }
 
 void Database::createTables() {
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  const auto tables = db_.tables();
+  const auto tables = db.tables();
 
-  db_.transaction();
+  db.transaction();
 
   if (!tables.contains("meta")) {
-    QSqlQuery q{db_};
+    QSqlQuery q{db};
     q.exec(sql("createMeta"));
     q.prepare("INSERT INTO meta(name, value) VALUES(:name, :value)");
     q.bindValue(":name", "version");
@@ -239,28 +267,29 @@ void Database::createTables() {
   }
 
   if (!tables.contains("anime")) {
-    QSqlQuery q{db_};
+    QSqlQuery q{db};
     q.exec(sql("createAnime"));
   }
 
   if (!tables.contains("anime_list")) {
-    QSqlQuery q{db_};
+    QSqlQuery q{db};
     q.exec(sql("createAnimeList"));
   }
 
   if (!tables.contains("anime_settings")) {
-    QSqlQuery q{db_};
+    QSqlQuery q{db};
     q.exec(sql("createAnimeSettings"));
   }
 
-  db_.commit();
-  db_.close();
+  db.commit();
+  db.close();
 }
 
 QString Database::currentVersion() {
-  if (!db_.open()) return {};
+  auto db = connection();
+  if (!db.open()) return {};
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
 
   if (!q.prepare("SELECT value FROM meta WHERE name = :name")) return {};
 
@@ -268,15 +297,16 @@ QString Database::currentVersion() {
   q.exec();
   const QString version = q.value(0).toString();
 
-  db_.close();
+  db.close();
 
   return version;
 }
 
 void Database::readItems() {
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   if (!q.exec("SELECT * FROM anime")) return;
 
   while (q.next()) {
@@ -284,13 +314,14 @@ void Database::readItems() {
     items_[id] = itemFromQuery(q);
   }
 
-  db_.close();
+  db.close();
 }
 
 void Database::readEntries() {
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
   if (!q.exec("SELECT * FROM anime_list")) return;
 
   while (q.next()) {
@@ -298,16 +329,17 @@ void Database::readEntries() {
     entries_[id] = entryFromQuery(q);
   }
 
-  db_.close();
+  db.close();
 }
 
 void Database::readSettings() {
-  if (!db_.open()) return;
+  auto db = connection();
+  if (!db.open()) return;
 
-  QSqlQuery q{db_};
+  QSqlQuery q{db};
 
   if (!q.exec("SELECT * FROM anime_settings")) {
-    db_.close();
+    db.close();
     return;
   }
 
@@ -316,7 +348,7 @@ void Database::readSettings() {
     settings_[id] = settingsFromQuery(q);
   }
 
-  db_.close();
+  db.close();
 }
 
 void Database::bindItemToQuery(const Anime& item, QSqlQuery& q) const {
@@ -327,45 +359,45 @@ void Database::bindItemToQuery(const Anime& item, QSqlQuery& q) const {
   q.bindValue(":synonym", toJsonArray(item.titles.synonyms));
   q.bindValue(":type", static_cast<int>(item.type));
   q.bindValue(":status", static_cast<int>(item.status));
-  q.bindValue(":episode_count", item.episode_count);
-  q.bindValue(":episode_length", item.episode_length);
-  q.bindValue(":date_start", QString::fromStdString(item.date_started.to_string()));
-  q.bindValue(":date_end", QString::fromStdString(item.date_finished.to_string()));
-  q.bindValue(":image", QString::fromStdString(item.image_url));
-  q.bindValue(":trailer_id", QString::fromStdString(item.trailer_id));
-  q.bindValue(":age_rating", static_cast<int>(item.age_rating));
+  q.bindValue(":episode_count", item.episodeCount);
+  q.bindValue(":episode_length", item.episodeLength);
+  q.bindValue(":date_start", QString::fromStdString(item.dateStarted.toString()));
+  q.bindValue(":date_end", QString::fromStdString(item.dateFinished.toString()));
+  q.bindValue(":image", QString::fromStdString(item.imageUrl));
+  q.bindValue(":trailer_id", QString::fromStdString(item.trailerId));
+  q.bindValue(":age_rating", static_cast<int>(item.ageRating));
   q.bindValue(":genres", toJsonArray(item.genres));
   q.bindValue(":tags", toJsonArray(item.tags));
   q.bindValue(":producers", toJsonArray(item.producers));
   q.bindValue(":studios", toJsonArray(item.studios));
   q.bindValue(":score", QString::number(item.score));
-  q.bindValue(":popularity", item.popularity_rank);
+  q.bindValue(":popularity", item.popularityRank);
   q.bindValue(":synopsis", QString::fromStdString(item.synopsis));
-  q.bindValue(":last_aired_episode", item.last_aired_episode);
-  q.bindValue(":next_episode_time", QString::number(item.next_episode_time));
-  q.bindValue(":modified", QString::number(item.last_modified));
+  q.bindValue(":last_aired_episode", item.lastAiredEpisode);
+  q.bindValue(":next_episode_time", QString::number(item.nextEpisodeTime));
+  q.bindValue(":modified", QString::number(item.lastModified));
 }
 
 void Database::bindEntryToQuery(const ListEntry& entry, QSqlQuery& q) const {
   q.bindValue(":id", static_cast<qint64>(entry.id));
-  q.bindValue(":media_id", entry.anime_id);
-  q.bindValue(":progress", entry.watched_episodes);
-  q.bindValue(":date_start", QString::fromStdString(entry.date_started.to_string()));
-  q.bindValue(":date_end", QString::fromStdString(entry.date_completed.to_string()));
+  q.bindValue(":media_id", entry.animeId);
+  q.bindValue(":progress", entry.watchedEpisodes);
+  q.bindValue(":date_start", QString::fromStdString(entry.dateStarted.toString()));
+  q.bindValue(":date_end", QString::fromStdString(entry.dateCompleted.toString()));
   q.bindValue(":score", entry.score);
   q.bindValue(":status", static_cast<int>(entry.status));
-  q.bindValue(":private", entry.is_private);
-  q.bindValue(":rewatched_times", entry.rewatched_times);
+  q.bindValue(":private", entry.isPrivate);
+  q.bindValue(":rewatched_times", entry.rewatchedTimes);
   q.bindValue(":rewatching", entry.rewatching);
-  q.bindValue(":rewatching_ep", entry.rewatching_ep);
+  q.bindValue(":rewatching_ep", entry.rewatchingEp);
   q.bindValue(":notes", QString::fromStdString(entry.notes));
-  q.bindValue(":last_updated", QString::number(entry.last_updated));
-  q.bindValue(":pending_delete", entry.pending_delete);
+  q.bindValue(":last_updated", QString::number(entry.lastUpdated));
+  q.bindValue(":pending_delete", entry.pendingDelete);
 }
 
 void Database::bindSettingsToQuery(const Settings& settings, QSqlQuery& q) const {
   q.bindValue(":id", settings.id);
-  q.bindValue(":display_title", QString::fromStdString(settings.display_title));
+  q.bindValue(":display_title", QString::fromStdString(settings.displayTitle));
   q.bindValue(":folder", QString::fromStdString(settings.folder));
   q.bindValue(":synonyms", toJsonArray(settings.synonyms));
 }
@@ -373,19 +405,19 @@ void Database::bindSettingsToQuery(const Settings& settings, QSqlQuery& q) const
 Anime Database::itemFromQuery(const QSqlQuery& q) const {
   return {
       .id = q.value("id").toInt(),
-      .last_modified = q.value("modified").toInt(),
-      .episode_count = q.value("episode_count").toInt(),
-      .episode_length = q.value("episode_length").toInt(),
-      .age_rating = q.value("age_rating").value<anime::AgeRating>(),
+      .lastModified = q.value("modified").toInt(),
+      .episodeCount = q.value("episode_count").toInt(),
+      .episodeLength = q.value("episode_length").toInt(),
+      .ageRating = q.value("age_rating").value<anime::AgeRating>(),
       .status = q.value("status").value<anime::Status>(),
       .type = q.value("type").value<anime::Type>(),
-      .date_started = FuzzyDate(q.value("date_start").toString().toStdString()),
-      .date_finished = FuzzyDate(q.value("date_end").toString().toStdString()),
+      .dateStarted = FuzzyDate(q.value("date_start").toString().toStdString()),
+      .dateFinished = FuzzyDate(q.value("date_end").toString().toStdString()),
       .score = q.value("score").toFloat(),
-      .popularity_rank = q.value("popularity").toInt(),
-      .image_url = q.value("image").toString().toStdString(),
+      .popularityRank = q.value("popularity").toInt(),
+      .imageUrl = q.value("image").toString().toStdString(),
       .synopsis = q.value("synopsis").toString().toStdString(),
-      .trailer_id = q.value("trailer_id").toString().toStdString(),
+      .trailerId = q.value("trailer_id").toString().toStdString(),
       .titles{
           .romaji = q.value("title").toString().toStdString(),
           .english = q.value("english").toString().toStdString(),
@@ -396,103 +428,42 @@ Anime Database::itemFromQuery(const QSqlQuery& q) const {
       .producers = fromJsonArray(q.value("producers")),
       .studios = fromJsonArray(q.value("studios")),
       .tags = fromJsonArray(q.value("tags")),
-      .last_aired_episode = q.value("last_aired_episode").toInt(),
-      .next_episode_time = q.value("next_episode_time").toInt(),
+      .lastAiredEpisode = q.value("last_aired_episode").toInt(),
+      .nextEpisodeTime = q.value("next_episode_time").toInt(),
   };
 }
 
 ListEntry Database::entryFromQuery(const QSqlQuery& q) const {
   return {
       .id = q.value("id").toLongLong(),
-      .anime_id = q.value("media_id").toInt(),
-      .watched_episodes = q.value("progress").toInt(),
+      .animeId = q.value("media_id").toInt(),
+      .watchedEpisodes = q.value("progress").toInt(),
       .score = q.value("score").toInt(),
       .status = q.value("status").value<anime::list::Status>(),
-      .is_private = q.value("private").toBool(),
-      .rewatched_times = q.value("rewatched_times").toInt(),
+      .isPrivate = q.value("private").toBool(),
+      .rewatchedTimes = q.value("rewatched_times").toInt(),
       .rewatching = q.value("rewatching").toBool(),
-      .rewatching_ep = q.value("rewatching_ep").toInt(),
-      .date_started = FuzzyDate(q.value("date_start").toString().toStdString()),
-      .date_completed = FuzzyDate(q.value("date_end").toString().toStdString()),
-      .last_updated = q.value("last_updated").toInt(),
+      .rewatchingEp = q.value("rewatching_ep").toInt(),
+      .dateStarted = FuzzyDate(q.value("date_start").toString().toStdString()),
+      .dateCompleted = FuzzyDate(q.value("date_end").toString().toStdString()),
+      .lastUpdated = q.value("last_updated").toInt(),
       .notes = q.value("notes").toString().toStdString(),
-      .pending_delete = q.value("pending_delete").toBool(),
+      .pendingDelete = q.value("pending_delete").toBool(),
   };
 }
 
 Settings Database::settingsFromQuery(const QSqlQuery& q) const {
   return {
       .id = q.value("id").toInt(),
-      .display_title = q.value("display_title").toString().toStdString(),
+      .displayTitle = q.value("display_title").toString().toStdString(),
       .folder = q.value("folder").toString().toStdString(),
       .synonyms = fromJsonArray(q.value("synonyms")),
   };
 }
 
-void Database::migrateItemsFromV1() {
-  if (!db_.open()) return;
-
-  QSqlQuery q{db_};
-  if (!q.prepare(sql("insertAnime"))) return;
-
-  const auto path = std::format("{}/v1/db/anime.xml", taiga::get_data_path());
-
-  db_.transaction();
-
-  for (const auto& item : compat::v1::readAnimeDatabase(path)) {
-    items_[item.id] = item;
-    bindItemToQuery(item, q);
-    q.exec();
-  }
-
-  db_.commit();
-  db_.close();
-}
-
-void Database::migrateListEntriesFromV1() {
-  if (!db_.open()) return;
-
-  QSqlQuery q{db_};
-  if (!q.prepare(sql("insertAnimeList"))) return;
-
-  const auto path = []() {
-    const auto service = taiga::settings.service();
-    return std::format("{}/v1/user/{}@{}/anime.xml", taiga::get_data_path(),
-                       taiga::accounts.serviceUsername(service), service);
-  }();
-
-  db_.transaction();
-
-  for (const auto& entry : compat::v1::readListEntries(path)) {
-    if (!items_.contains(entry.anime_id)) continue;
-    entries_[entry.anime_id] = entry;
-    bindEntryToQuery(entry, q);
-    q.exec();
-  }
-
-  db_.commit();
-  db_.close();
-}
-
-void Database::migrateSettingsFromV1() {
-  if (!db_.open()) return;
-
-  QSqlQuery q{db_};
-  if (!q.prepare(sql("insertAnimeSettings"))) return;
-
-  const auto path = std::format("{}/v1/settings.xml", taiga::get_data_path());
-
-  db_.transaction();
-
-  for (const auto& settings : compat::v1::readAnimeSettings(path)) {
-    if (!items_.contains(settings.id)) continue;
-    settings_[settings.id] = settings;
-    bindSettingsToQuery(settings, q);
-    q.exec();
-  }
-
-  db_.commit();
-  db_.close();
+Database* db() {
+  static auto instance = new Database{qApp};
+  return instance;
 }
 
 }  // namespace anime

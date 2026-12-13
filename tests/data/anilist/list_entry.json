@@ -1,0 +1,47 @@
+{
+  "id": 123456,
+  "status": "REPEATING",
+  "score": 85,
+  "progress": 12,
+  "repeat": 2,
+  "private": true,
+  "notes": "Notes",
+  "startedAt": {"year": 2023, "month": 1, "day": 2},
+  "completedAt": {"year": 2023, "month": 3, "day": null},
+  "updatedAt": 1700000000,
+  "media": {
+    "id": 5114,
+    "title": {
+      "romaji": "Hagane no Renkinjutsushi: FULLMETAL ALCHEMIST",
+      "english": "Fullmetal Alchemist: Brotherhood",
+      "native": "鋼の錬金術師 FULLMETAL ALCHEMIST"
+    },
+    "format": "TV",
+    "status": "FINISHED",
+    "description": "Synopsis",
+    "startDate": {"year": 2009, "month": 4, "day": 5},
+    "endDate": {"year": 2010, "month": 7, "day": 4},
+    "episodes": 64,
+    "duration": 24,
+    "isAdult": false,
+    "countryOfOrigin": "JP",
+    "trailer": {"id": "abc123", "site": "youtube"},
+    "updatedAt": 1700000000,
+    "coverImage": {"extraLarge": "https://example.com/5114.jpg"},
+    "genres": ["Action", "Adventure", ""],
+    "synonyms": ["FMA:B", ""],
+    "averageScore": 90,
+    "popularity": 1000,
+    "tags": [
+      {"name": "Alchemy", "isMediaSpoiler": false},
+      {"name": "Twist", "isMediaSpoiler": true}
+    ],
+    "studios": {
+      "edges": [
+        {"isMain": true, "node": {"name": "Bones"}},
+        {"isMain": false, "node": {"name": "Aniplex"}}
+      ]
+    },
+    "nextAiringEpisode": null
+  }
+}

@@ -18,6 +18,7 @@
 
 #include "network.hpp"
 
+#include <QCoreApplication>
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QRestReply>
@@ -25,33 +26,37 @@
 
 #include "base/log.hpp"
 #include "base/string.hpp"
-#include "taiga/application.hpp"
 #include "taiga/config.h"
 #include "taiga/settings.hpp"
+#include "taiga/settings_store.hpp"
 
 namespace taiga {
 
 namespace {
 
-QNetworkProxy buildProxy() {
-  const auto host = QString::fromStdString(settings.proxyHost());
+QNetworkProxy proxyFromSettings() {
+  const auto host = QString::fromStdString(settings::proxyHost());
   if (host.isEmpty()) return QNetworkProxy{};
 
   QNetworkProxy proxy;
-  proxy.setType(settings.proxyType());
+  proxy.setType(settings::proxyType());
   proxy.setHostName(host);
-  if (const auto port = settings.proxyPort(); port >= 0) {
+  if (const auto port = settings::proxyPort(); port >= 0) {
     proxy.setPort(static_cast<quint16>(port));
   }
-
-  if (const auto username = settings.proxyUsername(); !username.empty()) {
+  if (const auto username = settings::proxyUsername(); !username.empty()) {
     proxy.setUser(QString::fromStdString(username));
   }
-  if (const auto password = settings.proxyPassword(); !password.empty()) {
+  if (const auto password = settings::proxyPassword(); !password.empty()) {
     proxy.setPassword(QString::fromStdString(password));
   }
 
   return proxy;
+}
+
+QNetworkAccessManager*& networkInstance() {
+  static QNetworkAccessManager* instance = nullptr;
+  return instance;
 }
 
 }  // namespace
@@ -60,12 +65,14 @@ NetworkAccessManager::NetworkAccessManager(QObject* parent) : QNetworkAccessMana
   setAutoDeleteReplies(true);
   setTransferTimeout(std::chrono::seconds{10});
 
-  if (const auto proxy = buildProxy(); proxy.type() != QNetworkProxy::DefaultProxy) {
-    setProxy(proxy);
-  }
+  setProxy(proxyFromSettings());
+  settingsStore()->observe(this,
+                           {settings::kProxyType, settings::kProxyHost, settings::kProxyPort,
+                            settings::kProxyUsername, settings::kProxyPassword},
+                           [this] { setProxy(proxyFromSettings()); });
 
+  // Only logged in debug mode, where debug messages aren't filtered out
   connect(this, &QNetworkAccessManager::finished, this, [](QNetworkReply* reply) {
-    if (!app()->isDebug()) return;
     qDebug() << "Response status:"
              << reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     qDebug() << "Response headers:";
@@ -109,6 +116,16 @@ bool isDdosProtectionActive(const QRestReply& reply) {
     default:
       return false;
   }
+}
+
+QNetworkAccessManager* network() {
+  auto& instance = networkInstance();
+  if (!instance) instance = new NetworkAccessManager{qApp};
+  return instance;
+}
+
+void setNetwork(QNetworkAccessManager* manager) {
+  networkInstance() = manager;
 }
 
 }  // namespace taiga

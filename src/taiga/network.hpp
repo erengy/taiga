@@ -19,7 +19,6 @@
 #pragma once
 
 #include <QByteArray>
-#include <QCoreApplication>
 #include <QHttpHeaders>
 #include <QList>
 #include <QNetworkAccessManager>
@@ -36,15 +35,14 @@ class NetworkAccessManager final : public QNetworkAccessManager {
 
 public:
   NetworkAccessManager(QObject* parent);
-  ~NetworkAccessManager() = default;
 
   static QHttpHeaders commonHeaders();
 };
 
-inline NetworkAccessManager* network() {
-  static auto manager = new NetworkAccessManager{qApp};
-  return manager;
-}
+// The manager that network requests go through. Tests can replace it with `setNetwork` before
+// the first call, since callers such as services keep the manager they get.
+QNetworkAccessManager* network();
+void setNetwork(QNetworkAccessManager* manager);
 
 using NameValuePairs = QList<QPair<QString, QString>>;
 

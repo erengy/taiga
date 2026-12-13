@@ -20,6 +20,7 @@
 
 #include "base/string.hpp"
 #include "gui/models/history_model.hpp"
+#include "gui/utils/format.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_history.hpp"
 #include "media/anime_utils.hpp"
@@ -43,18 +44,18 @@ bool HistoryProxyModel::lessThan(const QModelIndex& lhs, const QModelIndex& rhs)
   if (!lhsItem || !rhsItem) return false;
 
   switch (lhs.column()) {
-    case HistoryModel::COLUMN_TITLE: {
-      const auto lhsAnime = anime::db.item(lhsItem->anime_id);
-      const auto rhsAnime = anime::db.item(rhsItem->anime_id);
+    case HistoryModel::ColumnTitle: {
+      const auto lhsAnime = anime::db()->item(lhsItem->animeId);
+      const auto rhsAnime = anime::db()->item(rhsItem->animeId);
       const auto lhsTitle = lhsAnime ? anime::preferredTitle(*lhsAnime) : std::string{};
       const auto rhsTitle = rhsAnime ? anime::preferredTitle(*rhsAnime) : std::string{};
       return compareStrings(lhsTitle, rhsTitle, Qt::CaseInsensitive) < 0;
     }
 
-    case HistoryModel::COLUMN_DETAILS:
+    case HistoryModel::ColumnDetails:
       return lhsItem->episode < rhsItem->episode;
 
-    case HistoryModel::COLUMN_MODIFIED:
+    case HistoryModel::ColumnModified:
     default:
       return lhsItem->time < rhsItem->time;
   }

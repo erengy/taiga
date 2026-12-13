@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-#include "taiga/settings.hpp"
+#include "track/settings.hpp"
 #include "ui_settings_dialog.h"
 
 namespace gui {
@@ -52,17 +52,18 @@ SettingsPageLibrary::SettingsPageLibrary(Ui::SettingsDialog* ui, QDialog* dialog
 }
 
 void SettingsPageLibrary::load() {
-  for (const auto& folder : taiga::settings.libraryFolders()) {
+  for (const auto& folder : track::settings::libraryFolders()) {
     ui_->libraryFoldersList->addItem(QDir::toNativeSeparators(QString::fromStdString(folder)));
   }
 }
 
 void SettingsPageLibrary::apply() const {
   std::vector<std::string> folders;
+  folders.reserve(ui_->libraryFoldersList->count());
   for (int i = 0; i < ui_->libraryFoldersList->count(); ++i) {
     folders.push_back(ui_->libraryFoldersList->item(i)->text().toStdString());
   }
-  taiga::settings.setLibraryFolders(std::move(folders));
+  track::settings::setLibraryFolders(folders);
 }
 
 }  // namespace gui

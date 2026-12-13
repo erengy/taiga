@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<settings>
+	<meta version="1.4.1" />
+	<account>
+		<update activeservice="myanimelist" delay="90" checkplayer="true" outofroot="true" waitplayer="false" />
+		<anilist username="anilist-user" token="anilist-token" />
+		<kitsu email="user@example.com" username="kitsu-user" password="cGFzc3dvcmQ=" />
+		<myanimelist username="mal-user" accesstoken="access" refreshtoken="refresh" />
+	</account>
+	<anime>
+		<folders>
+			<root folder="D:\Anime" />
+			<root folder="E:\Anime" />
+		</folders>
+		<items>
+			<item id="5114" folder="D:\Anime\FMA" titles="Hagane; FMA" />
+			<item id="1" folder="" titles="" />
+			<item id="0" folder="D:\Anime\Unknown" titles="" />
+		</items>
+	</anime>
+	<recognition>
+		<general detectioninterval="5" />
+		<mediaplayers enabled="true">
+			<player name="VLC media player" enabled="true" />
+			<player name="Winamp" enabled="false" />
+		</mediaplayers>
+		<streaming enabled="true" />
+	</recognition>
+	<program>
+		<general enablesharing="false" />
+		<list>
+			<action titlelang="english" />
+		</list>
+		<proxy host="socks5://127.0.0.1:1080" username="proxy-user" password="proxy-password" />
+	</program>
+	<announce>
+		<mirc channel="#taiga&#03;" />
+		<discord enabled="true" />
+	</announce>
+</settings>

@@ -19,6 +19,7 @@
 #include "anime.hpp"
 
 #include <QXmlStreamReader>
+#include <utility>
 
 #include "base/log.hpp"
 #include "base/string.hpp"
@@ -29,9 +30,9 @@
 
 namespace compat::v1 {
 
-Anime parseAnimeElement(QXmlStreamReader& xml);
+Anime parseAnimeElement(QXmlStreamReader& xml, QStringView service);
 
-QList<Anime> readAnimeDatabase(const std::string& path) {
+QList<Anime> readAnimeDatabase(const std::string& path, const std::string& service) {
   base::XmlFileReader xml;
 
   if (!xml.open(QString::fromStdString(path), removeMetaElement)) {
@@ -44,9 +45,11 @@ QList<Anime> readAnimeDatabase(const std::string& path) {
   }
 
   QList<Anime> db;
+  const auto serviceSlug = QString::fromStdString(service);
 
   while (xml.readElement(u"anime")) {
-    db.emplace_back(parseAnimeElement(xml));
+    auto anime = parseAnimeElement(xml, serviceSlug);
+    if (anime.id != anime::kUnknownId) db.emplace_back(std::move(anime));
   }
 
   if (xml.hasError()) {
@@ -56,13 +59,14 @@ QList<Anime> readAnimeDatabase(const std::string& path) {
   return db;
 }
 
-Anime parseAnimeElement(QXmlStreamReader& xml) {
+Anime parseAnimeElement(QXmlStreamReader& xml, const QStringView service) {
   Anime anime;
 
   while (xml.readNextStartElement()) {
     if (xml.name() == u"id") {
-      // @TODO: Store ID from current `source`
-      anime.id = XML_ELEMENT.toInt();
+      const bool isService = xml.attributes().value(u"name") == service;
+      const auto id = XML_ELEMENT.toInt();
+      if (isService) anime.id = id;
 
     } else if (xml.name() == u"slug") {
       anime.slug = XML_ELEMENT.toStdString();
@@ -86,25 +90,25 @@ Anime parseAnimeElement(QXmlStreamReader& xml) {
       anime.status = static_cast<anime::Status>(XML_ELEMENT.toInt());
 
     } else if (xml.name() == u"episode_count") {
-      anime.episode_count = XML_ELEMENT.toInt();
+      anime.episodeCount = XML_ELEMENT.toInt();
 
     } else if (xml.name() == u"episode_length") {
-      anime.episode_length = XML_ELEMENT.toInt();
+      anime.episodeLength = XML_ELEMENT.toInt();
 
     } else if (xml.name() == u"date_start") {
-      anime.date_started = FuzzyDate(XML_ELEMENT.toStdString());
+      anime.dateStarted = FuzzyDate(XML_ELEMENT.toStdString());
 
     } else if (xml.name() == u"date_end") {
-      anime.date_finished = FuzzyDate(XML_ELEMENT.toStdString());
+      anime.dateFinished = FuzzyDate(XML_ELEMENT.toStdString());
 
     } else if (xml.name() == u"image") {
-      anime.image_url = XML_ELEMENT.toStdString();
+      anime.imageUrl = XML_ELEMENT.toStdString();
 
     } else if (xml.name() == u"trailer_id") {
-      anime.trailer_id = XML_ELEMENT.toStdString();
+      anime.trailerId = XML_ELEMENT.toStdString();
 
     } else if (xml.name() == u"age_rating") {
-      anime.age_rating = static_cast<anime::AgeRating>(XML_ELEMENT.toInt());
+      anime.ageRating = static_cast<anime::AgeRating>(XML_ELEMENT.toInt());
 
     } else if (xml.name() == u"genres") {
       anime.genres = toVector(XML_ELEMENT.split(", ", Qt::SkipEmptyParts));
@@ -122,19 +126,19 @@ Anime parseAnimeElement(QXmlStreamReader& xml) {
       anime.score = XML_ELEMENT.toFloat();
 
     } else if (xml.name() == u"popularity") {
-      anime.popularity_rank = XML_ELEMENT.toInt();
+      anime.popularityRank = XML_ELEMENT.toInt();
 
     } else if (xml.name() == u"synopsis") {
       anime.synopsis = XML_ELEMENT.toStdString();
 
     } else if (xml.name() == u"last_aired_episode") {
-      anime.last_aired_episode = XML_ELEMENT.toInt();
+      anime.lastAiredEpisode = XML_ELEMENT.toInt();
 
     } else if (xml.name() == u"next_episode_time") {
-      anime.next_episode_time = XML_ELEMENT.toInt();
+      anime.nextEpisodeTime = XML_ELEMENT.toInt();
 
     } else if (xml.name() == u"modified") {
-      anime.last_modified = XML_ELEMENT.toInt();
+      anime.lastModified = XML_ELEMENT.toInt();
 
     } else {
       xml.skipCurrentElement();

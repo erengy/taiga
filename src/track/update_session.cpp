@@ -18,13 +18,18 @@
 
 #include "update_session.hpp"
 
+#include <QCoreApplication>
+#include <utility>
+
 #include "base/log.hpp"
 #include "media/anime.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_list_utils.hpp"
-#include "taiga/settings.hpp"
+#include "sync/list_updates.hpp"
+#include "taiga/settings_store.hpp"
 #include "track/media.hpp"
 #include "track/scanner.hpp"
+#include "track/settings.hpp"
 #include "track/update_decision.hpp"
 
 namespace track {
@@ -42,8 +47,8 @@ bool isSameMedia(const Episode& previous, const Episode& current) {
 }
 
 bool isOutsideLibrary() {
-  if (!taiga::settings.updateLibraryOnly()) return false;
-  if (taiga::settings.libraryFolders().empty()) return false;
+  if (!settings::updateLibraryOnly()) return false;
+  if (settings::libraryFolders().empty()) return false;
 
   const auto file = media::detection()->getCurrentFile();
   if (!file) return false;
@@ -53,9 +58,10 @@ bool isOutsideLibrary() {
 
 }  // namespace
 
-UpdateSession::UpdateSession(QObject* parent) : QObject(parent) {
+UpdateSession::UpdateSession(QObject* parent, const std::chrono::milliseconds tickInterval)
+    : QObject(parent) {
   timer_ = new QTimer(this);
-  timer_->setInterval(std::chrono::seconds{1});
+  timer_->setInterval(tickInterval);
   timer_->setTimerType(Qt::PreciseTimer);
   connect(timer_, &QTimer::timeout, this, &UpdateSession::tick);
 }
@@ -63,6 +69,13 @@ UpdateSession::UpdateSession(QObject* parent) : QObject(parent) {
 void UpdateSession::init() {
   connect(media::detection(), &media::Detection::currentEpisodeChanged, this,
           &UpdateSession::onEpisodeChanged);
+
+  taiga::settingsStore()->observe(
+      this, {settings::kUpdateDelay, settings::kUpdateTrigger, settings::kUpdatePauseWhenUnfocused},
+      [this] {
+        if (!settings::updatePauseWhenUnfocused()) paused_ = false;
+        evaluate();
+      });
 }
 
 const UpdateState& UpdateSession::state() const {
@@ -72,10 +85,10 @@ const UpdateState& UpdateSession::state() const {
 void UpdateSession::accept() {
   if (!episode_ || committed_) return;
 
-  const auto* item = anime::db.item(episode_->animeId());
+  const auto* item = anime::db()->item(episode_->animeId());
   if (!item) return;
 
-  const auto* entry = anime::db.entry(item->id);
+  const auto* entry = anime::db()->entry(item->id);
   const auto decision = decideUpdate(*episode_, *item, entry, outsideLibrary_);
   if (decision.action == UpdateDecision::Action::Deny) return;
 
@@ -97,9 +110,6 @@ void UpdateSession::onEpisodeChanged(std::optional<Episode> episode) {
 
   if (!episode_ || !isSameMedia(*episode_, *episode)) {
     elapsed_ = std::chrono::seconds{0};
-    delay_ = taiga::settings.updateDelay();
-    trigger_ = taiga::settings.updateTrigger();
-    pauseWhenUnfocused_ = taiga::settings.updatePauseWhenUnfocused();
     paused_ = false;
     dismissed_ = false;
     committed_ = false;
@@ -124,14 +134,15 @@ void UpdateSession::onMediaClosed() {
 
   switch (state_.phase) {
     case UpdateState::Phase::WaitingForClose:
-      if (const auto* item = anime::db.item(episode_->animeId())) {
+      if (!episode_) break;
+      if (const auto* item = anime::db()->item(episode_->animeId())) {
         commit(*item);
         return;
       }
       break;
     case UpdateState::Phase::Confirming:
       // Keep asking, unless the media was closed too soon.
-      if (elapsed_ >= delay_) return;
+      if (elapsed_ >= settings::updateDelay()) return;
       break;
     default:
       break;
@@ -143,7 +154,7 @@ void UpdateSession::onMediaClosed() {
 void UpdateSession::tick() {
   // We count ticks instead of comparing timestamps, so that skipping a tick is enough to pause.
   // Being out of focus is our best guess for the media player not playing.
-  paused_ = pauseWhenUnfocused_ && !media::detection()->isPlayerFocused();
+  paused_ = settings::updatePauseWhenUnfocused() && !media::detection()->isPlayerFocused();
   if (!paused_) elapsed_ += std::chrono::seconds{1};
   evaluate();
 }
@@ -151,13 +162,13 @@ void UpdateSession::tick() {
 void UpdateSession::evaluate() {
   if (committed_) return;
 
-  const auto* item = episode_ ? anime::db.item(episode_->animeId()) : nullptr;
+  const auto* item = episode_ ? anime::db()->item(episode_->animeId()) : nullptr;
   if (!item) {
     setState({});
     return;
   }
 
-  const auto* entry = anime::db.entry(item->id);
+  const auto* entry = anime::db()->entry(item->id);
   const auto decision = decideUpdate(*episode_, *item, entry, outsideLibrary_);
 
   using Action = UpdateDecision::Action;
@@ -165,19 +176,21 @@ void UpdateSession::evaluate() {
 
   UpdateState state{
       .reason = decision.reason,
+      .animeId = item->id,
       .episode = watchedEpisodeNumber(*episode_, *item).value_or(0),
-      .previousEpisode = anime::list::isInList(entry) ? entry->watched_episodes : 0,
+      .previousEpisode = anime::list::isInList(entry) ? entry->watchedEpisodes : 0,
   };
 
   switch (decision.action) {
     case Action::Allow:
       if (dismissed_) {
         state.phase = Phase::Cancelled;
-      } else if (const auto remaining = delay_ - elapsed_; remaining > std::chrono::seconds{0}) {
+      } else if (const auto remaining = settings::updateDelay() - elapsed_;
+                 remaining > std::chrono::seconds{0}) {
         state.phase = Phase::Countdown;
         state.remaining = remaining;
         state.paused = paused_;
-      } else if (trigger_ == UpdateTrigger::OnPlayerClose) {
+      } else if (settings::updateTrigger() == UpdateTrigger::OnPlayerClose) {
         state.phase = Phase::WaitingForClose;
       } else {
         commit(*item);
@@ -194,27 +207,28 @@ void UpdateSession::evaluate() {
 
   setState(state);
 
-  if (state.phase == Phase::Confirming && elapsed_ >= delay_ && !notified_) {
+  if (state.phase == Phase::Confirming && elapsed_ >= settings::updateDelay() && !notified_) {
     notified_ = true;
     emit confirmationRequested(state_);
   }
 }
 
 void UpdateSession::commit(const Anime& item) {
-  const auto* entry = anime::db.entry(item.id);
+  const auto* entry = anime::db()->entry(item.id);
   const auto number = watchedEpisodeNumber(*episode_, item);
   if (!number) return;
 
-  const int previous = anime::list::isInList(entry) ? entry->watched_episodes : 0;
+  const int previous = anime::list::isInList(entry) ? entry->watchedEpisodes : 0;
 
   qDebug() << "Updating list:" << item.id << "episode" << *number;
-  anime::list::save(anime::list::entryWithEpisodeWatched(item, entry, *number));
+  sync::saveEntry(anime::list::entryWithEpisodeWatched(item, entry, *number));
 
   committed_ = true;
   timer_->stop();
 
   setState({
       .phase = UpdateState::Phase::Committed,
+      .animeId = item.id,
       .episode = *number,
       .previousEpisode = previous,
   });
@@ -232,6 +246,11 @@ void UpdateSession::setState(const UpdateState& state) {
 
   state_ = state;
   emit stateChanged(state_);
+}
+
+UpdateSession* updateSession() {
+  static auto instance = new UpdateSession{qApp};
+  return instance;
 }
 
 }  // namespace track

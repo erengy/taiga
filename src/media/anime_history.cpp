@@ -18,32 +18,32 @@
 
 #include "anime_history.hpp"
 
+#include <QCoreApplication>
 #include <QSqlDatabase>
 #include <algorithm>
 #include <format>
 
 #include "base/file.hpp"
 #include "base/string.hpp"
-#include "compat/history.hpp"
-#include "taiga/accounts.hpp"
-#include "taiga/path.hpp"
-#include "taiga/settings.hpp"
 
 namespace anime {
 
-History::History() : QObject{} {}
+History::History(QObject* parent) : QObject{parent} {}
 
-void History::init() {
+bool History::exists() const {
   auto db = QSqlDatabase::database();
-  if (!db.open()) return;
+  if (!db.open()) return false;
 
   const bool tableExists = db.tables().contains("history");
 
   db.close();
 
-  if (!tableExists) {
+  return tableExists;
+}
+
+void History::init() {
+  if (!exists()) {
     createTable();
-    migrateFromV1();
     return;
   }
 
@@ -51,27 +51,31 @@ void History::init() {
 }
 
 void History::add(const int animeId, const int episode, const std::time_t time) {
+  add({HistoryItem{.animeId = animeId, .episode = episode, .time = time}});
+}
+
+void History::add(const QList<HistoryItem>& items) {
+  if (items.isEmpty()) return;
+
   auto db = QSqlDatabase::database();
   if (!db.open()) return;
 
   QSqlQuery q{db};
-  int id = 0;
-  if (q.prepare(sql("insertHistory"))) {
-    q.bindValue(":anime_id", animeId);
-    q.bindValue(":episode", episode);
-    q.bindValue(":time", static_cast<qlonglong>(time));
-    q.exec();
-    id = q.lastInsertId().toInt();
+  if (!q.prepare(sql("insertHistory"))) {
+    db.close();
+    return;
   }
 
-  db.close();
+  db.transaction();
+  for (auto item : items) {
+    bindItemToQuery(item, q);
+    q.exec();
+    item.id = q.lastInsertId().toInt();
+    items_.append(item);
+  }
+  db.commit();
 
-  items_.append(HistoryItem{
-      .id = id,
-      .anime_id = animeId,
-      .episode = episode,
-      .time = time,
-  });
+  db.close();
 
   emit changed();
 }
@@ -140,7 +144,7 @@ void History::readItems() {
 }
 
 void History::bindItemToQuery(const HistoryItem& item, QSqlQuery& q) const {
-  q.bindValue(":anime_id", item.anime_id);
+  q.bindValue(":anime_id", item.animeId);
   q.bindValue(":episode", item.episode);
   q.bindValue(":time", static_cast<qlonglong>(item.time));
 }
@@ -148,36 +152,15 @@ void History::bindItemToQuery(const HistoryItem& item, QSqlQuery& q) const {
 HistoryItem History::itemFromQuery(const QSqlQuery& q) const {
   return {
       .id = q.value("id").toInt(),
-      .anime_id = q.value("anime_id").toInt(),
+      .animeId = q.value("anime_id").toInt(),
       .episode = q.value("episode").toInt(),
       .time = static_cast<std::time_t>(q.value("time").toLongLong()),
   };
 }
 
-void History::migrateFromV1() {
-  auto db = QSqlDatabase::database();
-  if (!db.open()) return;
-
-  QSqlQuery q{db};
-  if (!q.prepare(sql("insertHistory"))) return;
-
-  const auto path = []() {
-    const auto service = taiga::settings.service();
-    return std::format("{}/v1/user/{}@{}/history.xml", taiga::get_data_path(),
-                       taiga::accounts.serviceUsername(service), service);
-  }();
-
-  db.transaction();
-
-  for (auto item : compat::v1::readHistory(path)) {
-    bindItemToQuery(item, q);
-    q.exec();
-    item.id = q.lastInsertId().toInt();
-    items_.append(item);
-  }
-
-  db.commit();
-  db.close();
+History* history() {
+  static auto instance = new History{qApp};
+  return instance;
 }
 
 }  // namespace anime

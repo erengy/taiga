@@ -19,6 +19,7 @@
 #pragma once
 
 #include <anisthesia.hpp>
+#include <string>
 #include <vector>
 
 namespace track::media {
@@ -27,6 +28,8 @@ using Player = anisthesia::Player;
 
 bool parsePlayersData(std::vector<Player>& players);
 
-std::vector<Player> getEnabledPlayers(const std::vector<Player>& players);
+std::vector<Player> getEnabledPlayers(const std::vector<Player>& players,
+                                      const std::vector<std::string>& disabledPlayers,
+                                      bool streamingEnabled);
 
 }  // namespace track::media

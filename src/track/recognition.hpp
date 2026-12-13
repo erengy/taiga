@@ -20,7 +20,9 @@
 
 #include <QFileInfo>
 #include <anitomy.hpp>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace track {
 class Episode;

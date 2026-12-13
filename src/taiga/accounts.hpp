@@ -1,6 +1,6 @@
 /**
  * Taiga
- * Copyright (C) 2010-2024, Eren Okka
+ * Copyright (C) 2010-2026, Eren Okka
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,18 +23,6 @@
 
 #include "base/settings.hpp"
 
-namespace sync {
-
-namespace anilist {
-enum class RatingSystem;
-}
-
-namespace kitsu {
-enum class RatingSystem;
-}
-
-}  // namespace sync
-
 namespace taiga {
 
 class Accounts final : public QObject, public base::Settings {
@@ -42,11 +30,10 @@ class Accounts final : public QObject, public base::Settings {
   Q_DISABLE_COPY_MOVE(Accounts)
 
 public:
-  Accounts();
-  ~Accounts() = default;
+  explicit Accounts(QObject* parent);
 
   bool anilistAuthenticated() const;
-  sync::anilist::RatingSystem anilistRatingSystem() const;
+  std::string anilistRatingSystem() const;
   std::string anilistUsername() const;
   std::string anilistToken() const;
 
@@ -54,7 +41,7 @@ public:
   std::string kitsuAccessToken() const;
   std::string kitsuDisplayName() const;
   std::string kitsuEmail() const;
-  sync::kitsu::RatingSystem kitsuRatingSystem() const;
+  std::string kitsuRatingSystem() const;
   std::string kitsuRefreshToken() const;
   std::string kitsuUserId() const;
   std::string kitsuUsername() const;
@@ -71,6 +58,8 @@ public:
   void setAnilistToken(const std::string& token) const;
 
   void setKitsuAuthenticated(bool authenticated);
+  void setKitsuCredentials(const std::string& email, const std::string& username,
+                           const std::string& password);
   void setKitsuAccessToken(const std::string& accessToken) const;
   void setKitsuDisplayName(const std::string& displayName) const;
   void setKitsuEmail(const std::string& email) const;
@@ -94,6 +83,6 @@ private:
   QString fileName() const override;
 };
 
-inline Accounts accounts;
+Accounts* accounts();
 
 }  // namespace taiga

@@ -18,6 +18,7 @@
 
 #include "service.hpp"
 
+#include <QCoreApplication>
 #include <QMap>
 
 #include "base/log.hpp"
@@ -30,9 +31,9 @@
 #include "sync/myanimelist/myanimelist.hpp"
 #include "sync/myanimelist/myanimelist_utils.hpp"
 #include "sync/queue.hpp"
+#include "sync/settings.hpp"
 #include "taiga/accounts.hpp"
 #include "taiga/network.hpp"
-#include "taiga/settings.hpp"
 
 namespace sync {
 
@@ -52,19 +53,21 @@ void Service::logError(const QString& message) {
 }
 
 void Service::onAuthenticationCompleted(bool authenticated) {
-  switch (currentServiceId()) {
+  switch (id_) {
     case ServiceId::MyAnimeList:
-      taiga::accounts.setMyanimelistAuthenticated(authenticated);
+      taiga::accounts()->setMyanimelistAuthenticated(authenticated);
       break;
     case ServiceId::Kitsu:
-      taiga::accounts.setKitsuAuthenticated(authenticated);
+      taiga::accounts()->setKitsuAuthenticated(authenticated);
       break;
     case ServiceId::AniList:
-      taiga::accounts.setAnilistAuthenticated(authenticated);
+      taiga::accounts()->setAnilistAuthenticated(authenticated);
+      break;
+    case ServiceId::Unknown:
       break;
   }
 
-  if (authenticated) {
+  if (authenticated && id_ == currentServiceId()) {
     synchronize();
   }
 }
@@ -72,8 +75,7 @@ void Service::onAuthenticationCompleted(bool authenticated) {
 ////////////////////////////////////////////////////////////////////////////////
 
 ServiceId currentServiceId() {
-  const auto slug = QString::fromStdString(taiga::settings.service());
-  return serviceIdFromSlug(slug);
+  return serviceIdFromSlug(QString::fromStdString(settings::service()));
 }
 
 ServiceId serviceIdFromSlug(const QString& slug) {
@@ -90,7 +92,8 @@ QString serviceName(const ServiceId serviceId) {
   switch (serviceId) {
     case ServiceId::MyAnimeList: return "MyAnimeList";
     case ServiceId::Kitsu: return "Kitsu";
-    case ServiceId::AniList: return "AniList";  
+    case ServiceId::AniList: return "AniList";
+    case ServiceId::Unknown: break;
   }
   // clang-format on
   return "Taiga";
@@ -102,6 +105,7 @@ QString serviceSlug(const ServiceId serviceId) {
     case ServiceId::MyAnimeList: return "myanimelist";
     case ServiceId::Kitsu: return "kitsu";
     case ServiceId::AniList: return "anilist";
+    case ServiceId::Unknown: break;
   }
   // clang-format on
   return "taiga";
@@ -124,6 +128,8 @@ void authenticateUser() {
     case ServiceId::AniList:
       anilist::Service::instance()->authenticateUser();
       break;
+    case ServiceId::Unknown:
+      break;
   }
 }
 
@@ -137,6 +143,8 @@ void fetchAnime(const int id) {
       break;
     case ServiceId::AniList:
       anilist::Service::instance()->fetchAnime(id);
+      break;
+    case ServiceId::Unknown:
       break;
   }
 }
@@ -152,6 +160,8 @@ void fetchListEntries() {
     case ServiceId::AniList:
       anilist::Service::instance()->fetchListEntries();
       break;
+    case ServiceId::Unknown:
+      break;
   }
 }
 
@@ -166,6 +176,8 @@ void search(const SearchParams& params) {
     case ServiceId::AniList:
       anilist::Service::instance()->search(params);
       break;
+    case ServiceId::Unknown:
+      break;
   }
 }
 
@@ -177,15 +189,15 @@ bool synchronize() {
 
   if (!isUserAuthenticated()) {
     const auto username =
-        taiga::accounts.serviceUsername(serviceSlug(currentServiceId()).toStdString());
+        taiga::accounts()->serviceUsername(serviceSlug(currentServiceId()).toStdString());
     if (username.empty()) return false;
 
     fetchListEntries();  // can fetch the list without authentication
     return true;
   }
 
-  if (queue.count() > 0) {
-    queue.process();
+  if (queue()->count() > 0) {
+    queue()->process();
   } else {
     fetchListEntries();
   }
@@ -204,6 +216,8 @@ void addListEntry(const int id, const anime::list::Fields dirty) {
     case ServiceId::AniList:
       anilist::Service::instance()->addListEntry(id, dirty);
       break;
+    case ServiceId::Unknown:
+      break;
   }
 }
 
@@ -217,6 +231,8 @@ void updateListEntry(const int id, const anime::list::Fields dirty) {
       break;
     case ServiceId::AniList:
       anilist::Service::instance()->updateListEntry(id, dirty);
+      break;
+    case ServiceId::Unknown:
       break;
   }
 }
@@ -232,17 +248,21 @@ void deleteListEntry(const int id) {
     case ServiceId::AniList:
       anilist::Service::instance()->deleteListEntry(id);
       break;
+    case ServiceId::Unknown:
+      break;
   }
 }
 
 bool isUserAuthenticated() {
   switch (currentServiceId()) {
     case ServiceId::MyAnimeList:
-      return taiga::accounts.myanimelistAuthenticated();
+      return taiga::accounts()->myanimelistAuthenticated();
     case ServiceId::Kitsu:
-      return taiga::accounts.kitsuAuthenticated();
+      return taiga::accounts()->kitsuAuthenticated();
     case ServiceId::AniList:
-      return taiga::accounts.anilistAuthenticated();
+      return taiga::accounts()->anilistAuthenticated();
+    case ServiceId::Unknown:
+      break;
   }
   return false;
 }
@@ -252,11 +272,13 @@ bool willAuthenticate() {
 
   switch (currentServiceId()) {
     case ServiceId::MyAnimeList:
-      return !taiga::accounts.myanimelistAccessToken().empty();
+      return !taiga::accounts()->myanimelistAccessToken().empty();
     case ServiceId::Kitsu:
-      return !taiga::accounts.kitsuAccessToken().empty();
+      return !taiga::accounts()->kitsuPassword().empty();
     case ServiceId::AniList:
-      return !taiga::accounts.anilistToken().empty();
+      return !taiga::accounts()->anilistToken().empty();
+    case ServiceId::Unknown:
+      break;
   }
   return false;
 }
@@ -271,28 +293,30 @@ QString animePageUrl(const int id) {
       return QString::fromStdString(kitsu::animePageUrl(id));
     case ServiceId::AniList:
       return QString::fromStdString(anilist::animePageUrl(id));
+    case ServiceId::Unknown:
+      break;
   }
   return {};
 }
 
 void invalidateAnime(const int id) {
-  if (queue.hasItem(id)) return;
+  if (queue()->hasItem(id)) return;
 
-  anime::db.deleteEntry(id);
-  anime::db.deleteItem(id);
+  anime::db()->deleteEntry(id);
+  anime::db()->deleteItem(id);
 }
 
 void pruneMissingEntries(const QSet<int>& fetchedIds) {
   QList<int> staleIds;
 
-  for (const auto animeId : anime::db.entries().keys()) {
+  for (const auto& [animeId, entry] : anime::db()->entries().asKeyValueRange()) {
     if (fetchedIds.contains(animeId)) continue;
-    if (queue.hasItem(animeId)) continue;
+    if (queue()->hasItem(animeId)) continue;
     staleIds.append(animeId);
   }
 
   for (const auto animeId : staleIds) {
-    anime::db.deleteEntry(animeId);
+    anime::db()->deleteEntry(animeId);
   }
 }
 

@@ -1,0 +1,38 @@
+{
+  "node": {
+    "id": 5114,
+    "title": "Fullmetal Alchemist: Brotherhood",
+    "main_picture": {
+      "medium": "https://example.com/5114m.jpg",
+      "large": "https://example.com/5114l.jpg"
+    },
+    "alternative_titles": {
+      "synonyms": ["Hagane no Renkinjutsushi: Fullmetal Alchemist", ""],
+      "en": "Fullmetal Alchemist: Brotherhood",
+      "ja": "鋼の錬金術師 FULLMETAL ALCHEMIST"
+    },
+    "start_date": "2009-04-05",
+    "end_date": "2010-07",
+    "synopsis": "Synopsis",
+    "mean": 9.1,
+    "popularity": 3,
+    "media_type": "tv",
+    "status": "finished_airing",
+    "genres": [{"id": 1, "name": "Action"}, {"id": 2, "name": "Adventure"}],
+    "num_episodes": 64,
+    "average_episode_duration": 1440,
+    "rating": "r",
+    "studios": [{"id": 4, "name": "Bones"}]
+  },
+  "list_status": {
+    "status": "completed",
+    "score": 9,
+    "num_episodes_watched": 64,
+    "is_rewatching": true,
+    "start_date": "2023-01-02",
+    "finish_date": "2023",
+    "num_times_rewatched": 2,
+    "comments": "Notes",
+    "updated_at": "2023-11-14T22:13:20+00:00"
+  }
+}

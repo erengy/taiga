@@ -2,7 +2,7 @@
   "version": 6,
   "cmakeMinimumRequired": {
     "major": 3,
-    "minor": 21,
+    "minor": 25,
     "patch": 0
   },
   "configurePresets": [
@@ -11,7 +11,16 @@
       "hidden": true,
       "generator": "Ninja Multi-Config",
       "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug;RelWithDebInfo",
+        "CMAKE_RUNTIME_OUTPUT_DIRECTORY": "${sourceDir}/bin/${presetName}"
+      },
       "toolset": { "value": "host=x64", "strategy": "external" }
+    },
+    {
+      "name": "windows",
+      "hidden": true,
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     },
     {
       "name": "x64",
@@ -19,19 +28,27 @@
       "architecture": { "value": "x64", "strategy": "external" }
     },
     {
+      "name": "arm64",
+      "hidden": true,
+      "architecture": { "value": "arm64", "strategy": "external" },
+      "toolchainFile": "$env{QTDIR_ARM64}/lib/cmake/Qt6/qt.toolchain.cmake",
+      "cacheVariables": { "QT_HOST_PATH": "$env{QTDIR}" }
+    },
+    {
       "name": "clang",
       "hidden": true,
-      "cacheVariables": { "CMAKE_CXX_COMPILER": "clang++" }
+      "cacheVariables": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" }
     },
     {
       "name": "gcc",
       "hidden": true,
-      "cacheVariables": { "CMAKE_CXX_COMPILER": "g++" }
+      "cacheVariables": { "CMAKE_C_COMPILER": "gcc", "CMAKE_CXX_COMPILER": "g++" }
     },
     {
       "name": "msvc",
       "hidden": true,
-      "cacheVariables": { "CMAKE_CXX_COMPILER": "cl" }
+      "inherits": "windows",
+      "cacheVariables": { "CMAKE_C_COMPILER": "cl", "CMAKE_CXX_COMPILER": "cl" }
     },
     {
       "name": "clang-x64",
@@ -44,9 +61,18 @@
     {
       "name": "msvc-x64",
       "inherits": ["base", "msvc", "x64"]
+    },
+    {
+      "name": "msvc-arm64",
+      "inherits": ["base", "msvc", "arm64"]
     }
   ],
   "buildPresets": [
+    {
+      "name": "windows",
+      "hidden": true,
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
     {
       "name": "clang-x64-debug",
       "configurePreset": "clang-x64",
@@ -69,11 +95,74 @@
     },
     {
       "name": "msvc-x64-debug",
+      "inherits": "windows",
       "configurePreset": "msvc-x64",
       "configuration": "Debug"
     },
     {
       "name": "msvc-x64-release",
+      "inherits": "windows",
+      "configurePreset": "msvc-x64",
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "msvc-arm64-debug",
+      "inherits": "windows",
+      "configurePreset": "msvc-arm64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "msvc-arm64-release",
+      "inherits": "windows",
+      "configurePreset": "msvc-arm64",
+      "configuration": "RelWithDebInfo"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "windows",
+      "hidden": true,
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "clang-x64-debug",
+      "inherits": "base",
+      "configurePreset": "clang-x64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "clang-x64-release",
+      "inherits": "base",
+      "configurePreset": "clang-x64",
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "gcc-x64-debug",
+      "inherits": "base",
+      "configurePreset": "gcc-x64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "gcc-x64-release",
+      "inherits": "base",
+      "configurePreset": "gcc-x64",
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "msvc-x64-debug",
+      "inherits": "windows",
+      "configurePreset": "msvc-x64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "msvc-x64-release",
+      "inherits": "windows",
       "configurePreset": "msvc-x64",
       "configuration": "RelWithDebInfo"
     }

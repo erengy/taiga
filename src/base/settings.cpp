@@ -1,6 +1,6 @@
 /**
  * Taiga
- * Copyright (C) 2010-2024, Eren Okka
+ * Copyright (C) 2010-2026, Eren Okka
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,6 +21,7 @@
 #include <QIODevice>
 #include <QJsonDocument>
 #include <QJsonParseError>
+#include <QJsonValue>
 
 namespace {
 
@@ -45,15 +46,28 @@ QSettings::Format jsonSettingsFormat() {
 namespace base {
 
 QVariant Settings::value(QAnyStringView key) const {
-  return settings().value(key);
+  const auto name = key.toString();
+  if (const auto it = cache_.constFind(name); it != cache_.cend()) return *it;
+  return cache_.insert(name, settings().value(key)).value();
 }
 
 QVariant Settings::value(QAnyStringView key, const QVariant& defaultValue) const {
-  return settings().value(key, defaultValue);
+  const auto stored = value(key);
+  return stored.isValid() ? stored : defaultValue;
 }
 
 void Settings::setValue(QAnyStringView key, const QVariant& value) const {
-  settings().setValue(key, value);
+  auto qsettings = settings();
+
+  // Values are compared as JSON, which is how they are stored (e.g. `QJsonArray` is read back as
+  // `QVariantList`).
+  if (QJsonValue::fromVariant(qsettings.value(key)) == QJsonValue::fromVariant(value)) return;
+
+  qsettings.setValue(key, value);
+  qsettings.sync();
+  cache_.remove(key.toString());
+
+  onValueChanged(key);
 }
 
 void Settings::setValue(QAnyStringView key, const std::string_view value) const {

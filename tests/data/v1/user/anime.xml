@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<meta>
+	<version>1.4.1</version>
+</meta>
+<library>
+	<anime>
+		<id>5114</id>
+		<library_id>123456789</library_id>
+		<progress>64</progress>
+		<date_start>2023-01-02</date_start>
+		<date_end>2023-03-04</date_end>
+		<score>100</score>
+		<status>2</status>
+		<private>1</private>
+		<rewatched_times>2</rewatched_times>
+		<rewatching>0</rewatching>
+		<rewatching_ep>0</rewatching_ep>
+		<notes>Best &amp; brightest</notes>
+		<last_updated>1700000000</last_updated>
+	</anime>
+	<anime>
+		<id>1</id>
+		<library_id></library_id>
+		<progress>5</progress>
+		<date_start>2024-05-00</date_start>
+		<date_end>0000-00-00</date_end>
+		<score>0</score>
+		<status>1</status>
+		<private>0</private>
+		<rewatched_times>0</rewatched_times>
+		<rewatching>1</rewatching>
+		<rewatching_ep>3</rewatching_ep>
+		<notes></notes>
+		<last_updated></last_updated>
+	</anime>
+</library>

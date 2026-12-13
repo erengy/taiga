@@ -1,6 +1,6 @@
 /**
  * Taiga
- * Copyright (C) 2010-2024, Eren Okka
+ * Copyright (C) 2010-2026, Eren Okka
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -40,5 +40,7 @@ QString formatRating(int value, const RatingSystem ratingSystem);
 int parseListScore(const int value);
 int fromListScore(const int value);
 RatingSystem parseRatingSystem(const QString& value);
+
+RatingSystem userRatingSystem();
 
 }  // namespace sync::kitsu

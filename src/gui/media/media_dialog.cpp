@@ -30,14 +30,15 @@
 #include "gui/utils/format.hpp"
 #include "gui/utils/image_provider.hpp"
 #include "gui/utils/rating.hpp"
+#include "gui/utils/session.hpp"
 #include "gui/utils/theme.hpp"
 #include "gui/utils/widgets.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_list_utils.hpp"
 #include "media/anime_season.hpp"
 #include "media/anime_utils.hpp"
+#include "sync/list_updates.hpp"
 #include "sync/service.hpp"
-#include "taiga/session.hpp"
 #include "ui_media_dialog.h"
 
 #ifdef Q_OS_WINDOWS
@@ -53,49 +54,49 @@ MediaDialog::MediaDialog(QWidget* parent) : QDialog(parent), ui_(new Ui::MediaDi
   enableMicaBackground(this);
 #endif
 
-  if (const auto geometry = taiga::session.mediaDialogGeometry(); !geometry.isEmpty()) {
+  if (const auto geometry = session.mediaDialogGeometry(); !geometry.isEmpty()) {
     restoreGeometry(geometry);
     centerWidgetToScreen(this);
   }
 
   ui_->splitter->setSizes(
       {ui_->posterWidget->minimumWidth(), ui_->posterWidget->minimumWidth() * 4});
-  if (const auto state = taiga::session.mediaDialogSplitterState(); !state.isEmpty()) {
+  if (const auto state = session.mediaDialogSplitterState(); !state.isEmpty()) {
     ui_->splitter->restoreState(state);
   }
 
-  ui_->tabWidget->setTabIcon(static_cast<int>(MediaDialogPage::Details), theme.getIcon("info"));
-  ui_->tabWidget->setTabIcon(static_cast<int>(MediaDialogPage::List), theme.getIcon("list_alt"));
+  ui_->tabWidget->setTabIcon(static_cast<int>(MediaDialogPage::Details), theme()->getIcon("info"));
+  ui_->tabWidget->setTabIcon(static_cast<int>(MediaDialogPage::List), theme()->getIcon("list_alt"));
   ui_->tabWidget->setTabIcon(static_cast<int>(MediaDialogPage::Settings),
-                             theme.getIcon("settings"));
+                             theme()->getIcon("settings"));
 
   ui_->verticalLayoutRewatching->setAlignment(Qt::AlignBottom);
 
-  connect(&imageProvider, &ImageProvider::posterChanged, this, [this](int id) {
-    if (id == m_anime.id) loadPosterImage();
+  connect(imageProvider(), &ImageProvider::posterChanged, this, [this](int id) {
+    if (id == anime_.id) loadPosterImage();
   });
 
-  connect(&anime::db, &anime::Database::itemUpdated, this, [this](const int id) {
-    if (id != m_anime.id) return;
-    m_anime = *anime::db.item(id);
+  connect(anime::db(), &anime::Database::itemUpdated, this, [this](const int id) {
+    if (id != anime_.id) return;
+    anime_ = *anime::db()->item(id);
     initTitles();
     initDetails();
     initSettings();
   });
 
-  connect(&anime::db, &anime::Database::entryUpdated, this, [this](const int id) {
-    if (id != m_anime.id) return;
+  connect(anime::db(), &anime::Database::entryUpdated, this, [this](const int id) {
+    if (id != anime_.id) return;
     initList();
   });
 
-  connect(&anime::db, &anime::Database::entryDeleted, this, [this](const int id) {
-    if (id != m_anime.id) return;
+  connect(anime::db(), &anime::Database::entryDeleted, this, [this](const int id) {
+    if (id != anime_.id) return;
     initList();
   });
 
   connect(ui_->posterWidget, &PosterWidget::clicked, this, [this](Qt::MouseButton button) {
     if (button == Qt::MouseButton::LeftButton) {
-      QUrl url{sync::animePageUrl(m_anime.id)};
+      const QUrl url{sync::animePageUrl(anime_.id)};
       QDesktopServices::openUrl(url);
     }
   });
@@ -114,23 +115,25 @@ MediaDialog::MediaDialog(QWidget* parent) : QDialog(parent), ui_(new Ui::MediaDi
       case sync::ServiceId::Kitsu:
       case sync::ServiceId::AniList: {
         const int status =
-            static_cast<int>(isChecked ? anime::list::Status::Watching : m_entry->status);
+            static_cast<int>(isChecked ? anime::list::Status::Watching : entry_->status);
         if (const int index = ui_->comboStatus->findData(status); index > -1) {
           ui_->comboStatus->setCurrentIndex(index);
         }
         break;
       }
+      case sync::ServiceId::Unknown:
+        break;
     }
 
     // Reset progress
     if (isChecked) {
-      const bool isCompleted = m_entry->status == anime::list::Status::Completed;
-      if (isCompleted && progress == m_entry->watched_episodes) {
+      const bool isCompleted = entry_->status == anime::list::Status::Completed;
+      if (isCompleted && progress == entry_->watchedEpisodes) {
         ui_->spinProgress->setValue(0);
       }
     } else {
       if (progress == 0) {
-        ui_->spinProgress->setValue(m_entry->watched_episodes);
+        ui_->spinProgress->setValue(entry_->watchedEpisodes);
       }
     }
   });
@@ -138,9 +141,9 @@ MediaDialog::MediaDialog(QWidget* parent) : QDialog(parent), ui_(new Ui::MediaDi
   connect(ui_->comboStatus, &QComboBox::currentIndexChanged, this, [this](int index) {
     const int status = ui_->comboStatus->itemData(index).toInt();
     if (status != static_cast<int>(anime::list::Status::Completed)) return;
-    if (m_entry->status == anime::list::Status::Completed) return;
-    if (m_anime.episode_count < 1) return;
-    ui_->spinProgress->setValue(m_anime.episode_count);
+    if (entry_->status == anime::list::Status::Completed) return;
+    if (anime_.episodeCount < 1) return;
+    ui_->spinProgress->setValue(anime_.episodeCount);
   });
 
   connect(ui_->checkDateStarted, &QCheckBox::checkStateChanged, this, [this](Qt::CheckState state) {
@@ -163,15 +166,15 @@ MediaDialog::MediaDialog(QWidget* parent) : QDialog(parent), ui_(new Ui::MediaDi
 }
 
 void MediaDialog::closeEvent(QCloseEvent* event) {
-  taiga::session.setMediaDialogGeometry(saveGeometry());
-  taiga::session.setMediaDialogSplitterState(ui_->splitter->saveState());
+  session.setMediaDialogGeometry(saveGeometry());
+  session.setMediaDialogSplitterState(ui_->splitter->saveState());
   event->accept();
 }
 
 void MediaDialog::keyPressEvent(QKeyEvent* event) {
   if (event->key() == Qt::Key_F5) {
-    imageProvider.fetchPoster(m_anime.id);
-    sync::fetchAnime(m_anime.id);
+    imageProvider()->fetchPoster(anime_.id);
+    sync::fetchAnime(anime_.id);
     return;
   }
 
@@ -189,7 +192,8 @@ void MediaDialog::showEvent(QShowEvent* event) {
 }
 
 void MediaDialog::show(QWidget* parent, MediaDialogPage page, const Anime& anime) {
-  auto* dlg = new MediaDialog(parent);
+  // Parent to the window, so that the dialog doesn't match stylesheet rules meant for the widget.
+  auto* dlg = new MediaDialog(parent ? parent->window() : nullptr);
   dlg->setAttribute(Qt::WA_DeleteOnClose);
   dlg->setAnime(anime);
   dlg->ui_->tabWidget->setCurrentIndex(static_cast<int>(page));
@@ -197,7 +201,7 @@ void MediaDialog::show(QWidget* parent, MediaDialogPage page, const Anime& anime
 }
 
 void MediaDialog::setAnime(const Anime& anime) {
-  m_anime = anime;
+  anime_ = anime;
 
   loadPosterImage();
   initTitles();
@@ -211,7 +215,7 @@ void MediaDialog::setAnime(const Anime& anime) {
 }
 
 void MediaDialog::initTitles() {
-  const auto mainTitle = QString::fromStdString(anime::preferredTitle(m_anime));
+  const auto mainTitle = QString::fromStdString(anime::preferredTitle(anime_));
   setWindowTitle(mainTitle);
   ui_->titleLabel->setText(mainTitle);
 
@@ -220,9 +224,9 @@ void MediaDialog::initTitles() {
     if (title.isEmpty() || title == mainTitle) return;
     altTitles.push_back(title);
   };
-  addTitle(QString::fromStdString(m_anime.titles.romaji));
-  addTitle(QString::fromStdString(m_anime.titles.english));
-  addTitle(QString::fromStdString(m_anime.titles.japanese));
+  addTitle(QString::fromStdString(anime_.titles.romaji));
+  addTitle(QString::fromStdString(anime_.titles.english));
+  addTitle(QString::fromStdString(anime_.titles.japanese));
   if (!altTitles.isEmpty()) ui_->altTitlesLabel->setText(altTitles.join(", "));
   ui_->altTitlesLabel->setHidden(altTitles.isEmpty());
 }
@@ -232,7 +236,7 @@ void MediaDialog::initDetails() {
     ui_->infoLayout->removeRow(0);
   }
 
-  const auto get_row_title = [this](const QString& text) {
+  const auto getRowTitle = [this](const QString& text) {
     auto* label = new QLabel(text, this);
     label->setAlignment(Qt::AlignRight | Qt::AlignTop);
     label->setFont([label]() {
@@ -243,7 +247,7 @@ void MediaDialog::initDetails() {
     return label;
   };
 
-  const auto get_row_label = [this](const QString& text) {
+  const auto getRowLabel = [this](const QString& text) {
     auto* label = new QLabel(text, this);
     label->setContextMenuPolicy(Qt::ContextMenuPolicy::NoContextMenu);
     label->setTextInteractionFlags(Qt::TextInteractionFlag::TextSelectableByMouse);
@@ -252,43 +256,40 @@ void MediaDialog::initDetails() {
     return label;
   };
 
-  auto seasonLabel = new QLabel(formatSeason(anime::Season(m_anime.date_started)), this);
+  auto seasonLabel = new QLabel(formatSeason(anime::Season(anime_.dateStarted)), this);
   seasonLabel->setCursor(QCursor(Qt::CursorShape::WhatsThisCursor));
-  seasonLabel->setToolTip(formatFuzzyDateRange(m_anime.date_started, m_anime.date_finished));
+  seasonLabel->setToolTip(formatFuzzyDateRange(anime_.dateStarted, anime_.dateFinished));
 
-  if (!m_anime.titles.synonyms.empty()) {
-    ui_->infoLayout->addRow(get_row_title(tr("Titles:")),
-                            get_row_label(joinStrings(m_anime.titles.synonyms)));
+  if (!anime_.titles.synonyms.empty()) {
+    ui_->infoLayout->addRow(getRowTitle(tr("Titles:")),
+                            getRowLabel(joinStrings(anime_.titles.synonyms)));
   }
-  ui_->infoLayout->addRow(get_row_title(tr("Type:")), get_row_label(formatType(m_anime.type)));
-  ui_->infoLayout->addRow(get_row_title(tr("Episodes:")),
-                          get_row_label(formatNumber(m_anime.episode_count, "?")));
-  if (m_anime.episode_length > 0 && m_anime.type != anime::Type::Tv) {
-    const auto duration = formatEpisodeLength(m_anime.episode_length);
-    const auto label = m_anime.episode_count == 1 ? duration : u"%1 per episode"_s.arg(duration);
-    ui_->infoLayout->addRow(get_row_title(tr("Duration:")), get_row_label(label));
+  ui_->infoLayout->addRow(getRowTitle(tr("Type:")), getRowLabel(formatType(anime_.type)));
+  ui_->infoLayout->addRow(getRowTitle(tr("Episodes:")),
+                          getRowLabel(formatNumber(anime_.episodeCount, "?")));
+  if (anime_.episodeLength > 0 && anime_.type != anime::Type::Tv) {
+    const auto duration = formatEpisodeLength(anime_.episodeLength);
+    const auto label = anime_.episodeCount == 1 ? duration : u"%1 per episode"_s.arg(duration);
+    ui_->infoLayout->addRow(getRowTitle(tr("Duration:")), getRowLabel(label));
   }
-  ui_->infoLayout->addRow(get_row_title(tr("Status:")),
-                          get_row_label(formatStatus(m_anime.status)));
-  ui_->infoLayout->addRow(get_row_title(tr("Season:")), seasonLabel);
-  ui_->infoLayout->addRow(get_row_title(tr("Score:")), get_row_label(formatScore(m_anime.score)));
-  if (!m_anime.genres.empty()) {
-    ui_->infoLayout->addRow(get_row_title(tr("Genres:")),
-                            get_row_label(joinStrings(m_anime.genres)));
+  ui_->infoLayout->addRow(getRowTitle(tr("Status:")), getRowLabel(formatStatus(anime_.status)));
+  ui_->infoLayout->addRow(getRowTitle(tr("Season:")), seasonLabel);
+  ui_->infoLayout->addRow(getRowTitle(tr("Score:")), getRowLabel(formatScore(anime_.score)));
+  if (!anime_.genres.empty()) {
+    ui_->infoLayout->addRow(getRowTitle(tr("Genres:")), getRowLabel(joinStrings(anime_.genres)));
   }
-  if (!m_anime.tags.empty()) {
-    ui_->infoLayout->addRow(get_row_title(tr("Tags:")), get_row_label(joinStrings(m_anime.tags)));
+  if (!anime_.tags.empty()) {
+    ui_->infoLayout->addRow(getRowTitle(tr("Tags:")), getRowLabel(joinStrings(anime_.tags)));
   }
-  if (!m_anime.studios.empty()) {
-    ui_->infoLayout->addRow(get_row_title(tr("Studios:")),
-                            get_row_label(joinStrings(m_anime.studios)));
+  if (!anime_.studios.empty()) {
+    ui_->infoLayout->addRow(getRowTitle(tr("Studios:")), getRowLabel(joinStrings(anime_.studios)));
   }
-  if (!m_anime.producers.empty()) {
-    ui_->infoLayout->addRow(get_row_title(tr("Producers:")),
-                            get_row_label(joinStrings(m_anime.producers)));
+  if (!anime_.producers.empty()) {
+    ui_->infoLayout->addRow(getRowTitle(tr("Producers:")),
+                            getRowLabel(joinStrings(anime_.producers)));
   }
 
-  const auto synopsis = QString::fromStdString(m_anime.synopsis);
+  const auto synopsis = QString::fromStdString(anime_.synopsis);
 
   ui_->synopsisHeader->setHidden(synopsis.isEmpty());
 
@@ -300,33 +301,33 @@ void MediaDialog::initDetails() {
 }
 
 void MediaDialog::initList() {
-  const auto entry = anime::db.entry(m_anime.id);
-  m_entry = entry ? std::optional<ListEntry>{*entry} : std::nullopt;
+  const auto entry = anime::db()->entry(anime_.id);
+  entry_ = entry ? std::optional<ListEntry>{*entry} : std::nullopt;
 
-  ui_->tabWidget->setTabVisible(1, m_entry.has_value());
+  ui_->tabWidget->setTabVisible(1, entry_.has_value());
 
-  if (!m_entry.has_value()) return;
+  if (!entry_.has_value()) return;
 
   // Episodes watched
-  if (m_anime.episode_count > 0) {
-    ui_->spinProgress->setMaximum(m_anime.episode_count);
+  if (anime_.episodeCount > 0) {
+    ui_->spinProgress->setMaximum(anime_.episodeCount);
   }
-  ui_->spinProgress->setValue(m_entry->watched_episodes);
+  ui_->spinProgress->setValue(entry_->watchedEpisodes);
 
   // Times rewatched
-  ui_->spinRewatches->setValue(m_entry->rewatched_times);
+  ui_->spinRewatches->setValue(entry_->rewatchedTimes);
 
   // Rewatching
   {
     const QSignalBlocker blocker(ui_->checkRewatching);
-    ui_->checkRewatching->setChecked(m_entry->rewatching);
+    ui_->checkRewatching->setChecked(entry_->rewatching);
   }
 
   // Status
   ui_->comboStatus->clear();
   for (const auto status : anime::list::kStatuses) {
     ui_->comboStatus->addItem(formatListStatus(status), static_cast<int>(status));
-    if (status == m_entry->status) {
+    if (status == entry_->status) {
       ui_->comboStatus->setCurrentIndex(ui_->comboStatus->count() - 1);
     }
   }
@@ -337,35 +338,35 @@ void MediaDialog::initList() {
   ui_->spinScore->setVisible(useScoreSpinBox);
   if (useScoreSpinBox) {
     populateRatingSpinBox(ui_->spinScore);
-    setRatingSpinBoxValue(ui_->spinScore, m_entry->score);
+    setRatingSpinBoxValue(ui_->spinScore, entry_->score);
   } else {
     populateRatingComboBox(ui_->comboScore);
-    setRatingComboBoxValue(ui_->comboScore, m_entry->score);
+    setRatingComboBoxValue(ui_->comboScore, entry_->score);
   }
 
-  const auto fuzzy_to_date = [](const FuzzyDate& date) {
+  const auto fuzzyToDate = [](const FuzzyDate& date) {
     return QDate{date.year(), date.month(), date.day()};
   };
 
   // Date started & completed
-  ui_->checkDateStarted->setChecked(static_cast<bool>(m_entry->date_started));
-  ui_->checkDateCompleted->setChecked(static_cast<bool>(m_entry->date_completed));
-  if (m_anime.date_started) {
-    ui_->dateStarted->setMinimumDate(fuzzy_to_date(m_anime.date_started));
-    ui_->dateCompleted->setMinimumDate(fuzzy_to_date(m_anime.date_started));
+  ui_->checkDateStarted->setChecked(static_cast<bool>(entry_->dateStarted));
+  ui_->checkDateCompleted->setChecked(static_cast<bool>(entry_->dateCompleted));
+  if (anime_.dateStarted) {
+    ui_->dateStarted->setMinimumDate(fuzzyToDate(anime_.dateStarted));
+    ui_->dateCompleted->setMinimumDate(fuzzyToDate(anime_.dateStarted));
   }
-  ui_->dateStarted->setDate(m_entry->date_started ? fuzzy_to_date(m_entry->date_started)
-                                                  : QDate::currentDate());
-  ui_->dateCompleted->setDate(m_entry->date_completed ? fuzzy_to_date(m_entry->date_completed)
-                                                      : QDate::currentDate());
+  ui_->dateStarted->setDate(entry_->dateStarted ? fuzzyToDate(entry_->dateStarted)
+                                                : QDate::currentDate());
+  ui_->dateCompleted->setDate(entry_->dateCompleted ? fuzzyToDate(entry_->dateCompleted)
+                                                    : QDate::currentDate());
 
   // Notes
-  ui_->plainTextEditNotes->setPlainText(QString::fromStdString(m_entry->notes));
+  ui_->plainTextEditNotes->setPlainText(QString::fromStdString(entry_->notes));
 }
 
 void MediaDialog::initSettings() {
-  const auto settings = anime::db.settings(m_anime.id);
-  m_settings = settings ? *settings : anime::Settings{.id = m_anime.id};
+  const auto settings = anime::db()->settings(anime_.id);
+  settings_ = settings ? *settings : anime::Settings{.id = anime_.id};
 
   ui_->comboDisplayTitle->clear();
 
@@ -375,32 +376,32 @@ void MediaDialog::initSettings() {
       candidates.push_back(title);
     }
   };
-  addCandidate(QString::fromStdString(m_anime.titles.romaji));
-  addCandidate(QString::fromStdString(m_anime.titles.english));
-  addCandidate(QString::fromStdString(m_anime.titles.japanese));
-  for (const auto& synonym : m_anime.titles.synonyms) {
+  addCandidate(QString::fromStdString(anime_.titles.romaji));
+  addCandidate(QString::fromStdString(anime_.titles.english));
+  addCandidate(QString::fromStdString(anime_.titles.japanese));
+  for (const auto& synonym : anime_.titles.synonyms) {
     addCandidate(QString::fromStdString(synonym));
   }
-  addCandidate(QString::fromStdString(m_settings.display_title));
+  addCandidate(QString::fromStdString(settings_.displayTitle));
   ui_->comboDisplayTitle->addItems(candidates);
 
-  ui_->comboDisplayTitle->setCurrentText(QString::fromStdString(m_settings.display_title));
+  ui_->comboDisplayTitle->setCurrentText(QString::fromStdString(settings_.displayTitle));
   ui_->comboDisplayTitle->lineEdit()->setPlaceholderText(
-      QString::fromStdString(anime::preferredTitle(m_anime)));
+      QString::fromStdString(anime::preferredTitle(anime_)));
 
   QStringList synonyms;
-  for (const auto& synonym : m_settings.synonyms) {
+  for (const auto& synonym : settings_.synonyms) {
     synonyms.push_back(QString::fromStdString(synonym));
   }
   ui_->recognitionTitles->setPlainText(synonyms.join("\n"));
 
-  ui_->libraryFolder->setText(QString::fromStdString(m_settings.folder));
+  ui_->libraryFolder->setText(QString::fromStdString(settings_.folder));
 }
 
 void MediaDialog::loadPosterImage() {
-  const auto posterPixmap = imageProvider.loadPoster(m_anime.id);
+  const auto posterPixmap = imageProvider()->loadPoster(anime_.id);
   ui_->posterWidget->setPixmap(posterPixmap);
-  ui_->posterWidget->setLoading(posterPixmap.isNull() && !m_anime.image_url.empty());
+  ui_->posterWidget->setLoading(posterPixmap.isNull() && !anime_.imageUrl.empty());
   resizePosterImage();
 }
 
@@ -419,37 +420,37 @@ void MediaDialog::resizePosterImage() {
 }
 
 void MediaDialog::accept() {
-  if (m_entry) {
-    m_entry->watched_episodes = ui_->spinProgress->value();
-    m_entry->rewatched_times = ui_->spinRewatches->value();
-    m_entry->rewatching = ui_->checkRewatching->isChecked();
-    m_entry->status = ui_->comboStatus->currentData().value<anime::list::Status>();
-    m_entry->score = usesRatingSpinBox() ? ratingSpinBoxValue(ui_->spinScore)
-                                         : ui_->comboScore->currentData().toInt();
-    m_entry->date_started = ui_->checkDateStarted->isChecked()
-                                ? FuzzyDate{ui_->dateStarted->date().toStdSysDays()}
+  if (entry_) {
+    entry_->watchedEpisodes = ui_->spinProgress->value();
+    entry_->rewatchedTimes = ui_->spinRewatches->value();
+    entry_->rewatching = ui_->checkRewatching->isChecked();
+    entry_->status = ui_->comboStatus->currentData().value<anime::list::Status>();
+    entry_->score = usesRatingSpinBox() ? ratingSpinBoxValue(ui_->spinScore)
+                                        : ui_->comboScore->currentData().toInt();
+    entry_->dateStarted = ui_->checkDateStarted->isChecked()
+                              ? FuzzyDate{ui_->dateStarted->date().toStdSysDays()}
+                              : FuzzyDate{};
+    entry_->dateCompleted = ui_->checkDateCompleted->isChecked()
+                                ? FuzzyDate{ui_->dateCompleted->date().toStdSysDays()}
                                 : FuzzyDate{};
-    m_entry->date_completed = ui_->checkDateCompleted->isChecked()
-                                  ? FuzzyDate{ui_->dateCompleted->date().toStdSysDays()}
-                                  : FuzzyDate{};
-    m_entry->notes = ui_->plainTextEditNotes->toPlainText().toStdString();
+    entry_->notes = ui_->plainTextEditNotes->toPlainText().toStdString();
 
-    anime::list::save(*m_entry);
+    sync::saveEntry(*entry_);
   }
 
-  m_settings.display_title = ui_->comboDisplayTitle->currentText().trimmed().toStdString();
-  m_settings.folder = ui_->libraryFolder->text().trimmed().toStdString();
+  settings_.displayTitle = ui_->comboDisplayTitle->currentText().trimmed().toStdString();
+  settings_.folder = ui_->libraryFolder->text().trimmed().toStdString();
 
-  m_settings.synonyms.clear();
+  settings_.synonyms.clear();
   for (const auto& line : ui_->recognitionTitles->toPlainText().split("\n")) {
     const auto synonym = line.trimmed().toStdString();
     if (synonym.empty()) continue;
-    if (!std::ranges::contains(m_settings.synonyms, synonym)) {
-      m_settings.synonyms.push_back(synonym);
+    if (!std::ranges::contains(settings_.synonyms, synonym)) {
+      settings_.synonyms.push_back(synonym);
     }
   }
 
-  anime::db.updateSettings(m_settings);
+  anime::db()->updateSettings(settings_);
 
   QDialog::accept();
 }

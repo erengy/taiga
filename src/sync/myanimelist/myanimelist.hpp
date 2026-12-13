@@ -33,9 +33,11 @@ constexpr auto kApiUrl = "https://api.myanimelist.net/v2";
 constexpr auto kTokenUrl = "https://myanimelist.net/v1/oauth2/token";
 
 class Service final : public sync::Service {
+  Q_OBJECT
+  Q_DISABLE_COPY_MOVE(Service)
+
 public:
   Service();
-  ~Service() = default;
 
   static Service* instance();
 
@@ -49,8 +51,10 @@ public:
   void updateListEntry(const int id, const anime::list::Fields dirty);
 
 private:
-  void refreshAccessToken(std::function<void()> onSuccess);
-  bool retryOnTokenExpiry(QRestReply& reply, std::function<void()> retry);
+  void refreshAccessToken(const std::function<void()>& onSuccess,
+                          const std::function<void()>& onFailure = nullptr);
+  bool retryOnTokenExpiry(QRestReply& reply, const std::function<void()>& retry,
+                          const std::function<void()>& onFailure = nullptr);
 };
 
 }  // namespace sync::myanimelist

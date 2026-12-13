@@ -1,6 +1,6 @@
 /**
  * Taiga
- * Copyright (C) 2010-2024, Eren Okka
+ * Copyright (C) 2010-2026, Eren Okka
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,9 +16,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "taiga/application.hpp"
+#include "app/application.hpp"
 
 int main(int argc, char* argv[]) {
-  taiga::Application app(argc, argv);
+  app::Application app(argc, argv);
   return app.run();
 }

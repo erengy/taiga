@@ -1,6 +1,6 @@
 /**
  * Taiga
- * Copyright (C) 2010-2024, Eren Okka
+ * Copyright (C) 2010-2026, Eren Okka
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,15 +18,24 @@
 
 #pragma once
 
+#include <QHash>
 #include <QSettings>
 #include <QString>
+#include <QVariant>
 #include <string_view>
 
 namespace base {
 
 class Settings {
+  Q_DISABLE_COPY_MOVE(Settings)
+
 protected:
+  Settings() = default;
+
   virtual QString fileName() const = 0;
+
+  // Called after `setValue` changes the stored value of `key`.
+  virtual void onValueChanged([[maybe_unused]] QAnyStringView key) const {}
 
   QVariant value(QAnyStringView key) const;
   QVariant value(QAnyStringView key, const QVariant& defaultValue) const;
@@ -34,6 +43,9 @@ protected:
   void setValue(QAnyStringView key, const std::string_view value) const;
 
   QSettings settings() const;
+
+private:
+  mutable QHash<QString, QVariant> cache_;
 };
 
 }  // namespace base

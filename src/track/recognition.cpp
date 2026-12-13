@@ -19,10 +19,9 @@
 #include "recognition.hpp"
 
 #include <QFileInfo>
-#include <algorithm>
 #include <anitomy.hpp>
-#include <ranges>
-#include <vector>
+#include <format>
+#include <utility>
 
 #include "base/string.hpp"
 #include "media/anime.hpp"
@@ -43,6 +42,18 @@ QString formatEpisodeRange(const std::pair<int, int>& range) {
   return QString::number(range.first);
 }
 
+// A fractional episode (e.g. `7.5`) is usually a recap or a special. Until relations can redirect
+// them, they're moved into the title (e.g. `Title Episode 7.5`).
+void moveFractionalEpisodeToTitle(Episode& episode) {
+  const auto title = episode.element(anitomy::ElementKind::Title);
+  const auto number = episode.element(anitomy::ElementKind::Episode);
+  if (title.empty() || !number.contains('.')) return;
+
+  episode.removeElements(anitomy::ElementKind::Title);
+  episode.addElement(anitomy::ElementKind::Title, std::format("{} Episode {}", title, number));
+  episode.removeElements(anitomy::ElementKind::Episode);
+}
+
 }  // namespace
 
 Episode parse(std::string_view input, const anitomy::Options options) {
@@ -50,6 +61,7 @@ Episode parse(std::string_view input, const anitomy::Options options) {
 
   auto elements = anitomy::parse(input, options);
   episode.setElements(elements);
+  moveFractionalEpisodeToTitle(episode);
 
   return episode;
 }
@@ -67,6 +79,7 @@ Episode parseFileInfo(const QFileInfo& info, const anitomy::Options options) {
     if (!parsed.season.empty() && !episode.contains(anitomy::ElementKind::Season)) {
       episode.addElement(anitomy::ElementKind::Season, parsed.season);
     }
+    moveFractionalEpisodeToTitle(episode);
   }
 
   return episode;
@@ -78,16 +91,8 @@ int identify(Episode& episode) {
   const auto title = episode.element(anitomy::ElementKind::Title);
   const auto normalizedTitle = normalize(title);
 
-  std::vector<Cache::Data::Match> matches;
-
-  if (const auto data = cache()->find(normalizedTitle)) {
-    matches.append_range(data->matches | std::views::values | std::ranges::to<std::vector>());
-  }
-
-  std::ranges::sort(matches, std::ranges::greater{}, &Cache::Data::Match::weight);
-
-  for (const auto& match : matches) {
-    const auto item = anime::db.item(match.id);
+  for (const auto& match : cache()->find(normalizedTitle)) {
+    const auto item = anime::db()->item(match.id);
     if (!item) continue;
 
     if (!isValidEpisodeType(episode)) continue;
@@ -102,8 +107,8 @@ int identify(Episode& episode) {
       qDebug() << u"Redirection: %1:%2 -> %3:%4"_s.arg(match.id)
                       .arg(formatEpisodeRange(*range))
                       .arg(redirect->id)
-                      .arg(formatEpisodeRange(redirect->episode_range));
-      episode.setEpisodeNumberRange(redirect->episode_range);
+                      .arg(formatEpisodeRange(redirect->episodeRange));
+      episode.setEpisodeNumberRange(redirect->episodeRange);
       return redirect->id;
     }
 

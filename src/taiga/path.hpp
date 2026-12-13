@@ -1,6 +1,6 @@
 /**
  * Taiga
- * Copyright (C) 2010-2024, Eren Okka
+ * Copyright (C) 2010-2026, Eren Okka
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -22,6 +22,10 @@
 
 namespace taiga {
 
-std::string get_data_path();
+// Next to the executable in portable mode, in the app data location otherwise.
+std::string getDataPath();
+
+// Overrides `getDataPath` (e.g. a temporary folder in tests). Call once, before any data is read.
+void setDataPath(std::string path);
 
 }  // namespace taiga

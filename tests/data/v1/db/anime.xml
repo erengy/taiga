@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<meta>
+	<version>1.4.1</version>
+</meta>
+<database>
+	<anime>
+		<id name="myanimelist">5114</id>
+		<id name="anilist">5114</id>
+		<source>myanimelist</source>
+		<slug>fullmetal-alchemist-brotherhood</slug>
+		<title><![CDATA[Fullmetal Alchemist: Brotherhood]]></title>
+		<english><![CDATA[Fullmetal Alchemist: Brotherhood]]></english>
+		<japanese><![CDATA[鋼の錬金術師 FULLMETAL ALCHEMIST]]></japanese>
+		<synonym><![CDATA[Hagane no Renkinjutsushi: Fullmetal Alchemist]]></synonym>
+		<synonym><![CDATA[FMA:B]]></synonym>
+		<type>1</type>
+		<status>1</status>
+		<episode_count>64</episode_count>
+		<episode_length>24</episode_length>
+		<date_start>2009-04-05</date_start>
+		<date_end>2010-07-04</date_end>
+		<image>https://example.com/5114.jpg</image>
+		<trailer_id>abc123</trailer_id>
+		<age_rating>4</age_rating>
+		<genres>Action, Adventure, Drama</genres>
+		<tags>Military, Shounen</tags>
+		<producers>Aniplex, Square Enix</producers>
+		<studios>Bones</studios>
+		<score>9.1</score>
+		<popularity>3</popularity>
+		<synopsis><![CDATA[Two brothers search for the <i>Philosopher's Stone</i>.]]></synopsis>
+		<last_aired_episode>64</last_aired_episode>
+		<modified>1700000000</modified>
+	</anime>
+	<anime>
+		<id name="myanimelist">1</id>
+		<id name="anilist">101</id>
+		<source>anilist</source>
+		<title><![CDATA[Cowboy Bebop]]></title>
+		<type>1</type>
+		<episode_count>26</episode_count>
+	</anime>
+	<anime>
+		<id name="anilist">102</id>
+		<source>anilist</source>
+		<title><![CDATA[Only on AniList]]></title>
+	</anime>
+</database>

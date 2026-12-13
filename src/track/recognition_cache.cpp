@@ -18,6 +18,7 @@
 
 #include "recognition_cache.hpp"
 
+#include <QCoreApplication>
 #include <format>
 
 #include "media/anime_db.hpp"
@@ -26,32 +27,30 @@
 
 namespace track::recognition {
 
-Cache::Cache() : QObject{} {
-  connect(&anime::db, &anime::Database::itemUpdated, this, [this](const int id) {
-    if (const auto* item = anime::db.item(id)) {
+Cache::Cache(QObject* parent) : QObject{parent} {
+  connect(anime::db(), &anime::Database::itemUpdated, this, [this](const int id) {
+    if (const auto* item = anime::db()->item(id)) {
       update(*item);
     }
   });
 }
 
 bool Cache::empty() const {
-  return titles_.empty();
+  return index_.empty();
 }
 
-const std::optional<Cache::Data> Cache::find(const std::string& title) const {
-  const auto it = titles_.find(title);
-  if (it == titles_.end()) return std::nullopt;
-  return it->second;
+std::vector<TitleIndex::Match> Cache::find(const std::string& title) const {
+  return index_.find(title);
 }
 
 void Cache::clear() {
-  return titles_.clear();
+  index_.clear();
 }
 
 void Cache::init() {
   if (!empty()) return;
 
-  for (const auto& item : anime::db.items()) {
+  for (const auto& item : anime::db()->items()) {
     add(item);
   }
 }
@@ -60,20 +59,11 @@ void Cache::add(const anime::Details& item) {
   const auto add = [this, &item](const std::string& title, const float weight = 1.0f) {
     const auto normalized = normalize(title);
     if (normalized.empty()) return;
-
-    auto& matches = titles_[normalized].matches;
-    const auto it = matches.find(item.id);
-
-    if (it != matches.end()) {
-      auto& match = it->second;
-      if (match.weight < weight) match.weight = weight;
-    } else {
-      matches.emplace(item.id, Data::Match{item.id, weight});
-    }
+    index_.add(item.id, normalized, weight);
   };
 
   // User-defined titles
-  if (const auto* settings = anime::db.settings(item.id)) {
+  if (const auto* settings = anime::db()->settings(item.id)) {
     for (const auto& synonym : settings->synonyms) {
       add(synonym, 2.0f);
     }
@@ -85,8 +75,8 @@ void Cache::add(const anime::Details& item) {
   add(item.titles.japanese);
 
   // Main title + year
-  if (item.date_started.year()) {
-    const auto year = std::format("{}", item.date_started.year());
+  if (item.dateStarted.year()) {
+    const auto year = std::format("{}", item.dateStarted.year());
     if (!item.titles.romaji.contains(year)) {
       add(std::format("{} ({})", item.titles.romaji, year), 0.5f);
     }
@@ -99,14 +89,17 @@ void Cache::add(const anime::Details& item) {
 }
 
 void Cache::remove(const anime::Details& item) {
-  for (auto& [_, data] : titles_) {
-    data.matches.erase(item.id);
-  }
+  index_.remove(item.id);
 }
 
 void Cache::update(const anime::Details& item) {
   remove(item);
   add(item);
+}
+
+Cache* cache() {
+  static auto instance = new Cache{qApp};
+  return instance;
 }
 
 }  // namespace track::recognition

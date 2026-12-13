@@ -27,6 +27,7 @@
 #include <ranges>
 
 #include "base/file.hpp"
+#include "gui/utils/format.hpp"
 #include "media/anime_db.hpp"
 #include "media/anime_utils.hpp"
 #include "track/episode.hpp"
@@ -36,8 +37,8 @@ namespace gui {
 
 LibraryModel::LibraryModel(QObject* parent) : QFileSystemModel(parent) {}
 
-int LibraryModel::columnCount(const QModelIndex&) const {
-  return NUM_COLUMNS;
+int LibraryModel::columnCount(const QModelIndex& parent) const {
+  return parent.column() > 0 ? 0 : NumColumns;
 }
 
 QVariant LibraryModel::data(const QModelIndex& index, int role) const {
@@ -46,10 +47,10 @@ QVariant LibraryModel::data(const QModelIndex& index, int role) const {
   switch (role) {
     case Qt::DisplayRole: {
       switch (index.column()) {
-        case COLUMN_ANIME:
+        case ColumnAnime:
           if (isVideoFile(index)) return getTitle(filePath(index));
           return {};
-        case COLUMN_EPISODE:
+        case ColumnEpisode:
           if (isVideoFile(index)) return getEpisode(filePath(index));
           return {};
       }
@@ -58,7 +59,7 @@ QVariant LibraryModel::data(const QModelIndex& index, int role) const {
 
     case Qt::ForegroundRole: {
       switch (index.column()) {
-        case COLUMN_NAME: {
+        case ColumnName: {
           const auto info = fileInfo(index);
           if (base::isExecutableFile(filePath(index))) {
             return QColorConstants::Red;  // potentially dangerous file
@@ -68,7 +69,7 @@ QVariant LibraryModel::data(const QModelIndex& index, int role) const {
           }
           break;
         }
-        case COLUMN_ANIME: {
+        case ColumnAnime: {
           const auto disabledTextColor =
               qApp->palette().color(QPalette::ColorGroup::Disabled, QPalette::ColorRole::Text);
           if (!getId(filePath(index))) return disabledTextColor;  // unidentified
@@ -80,9 +81,9 @@ QVariant LibraryModel::data(const QModelIndex& index, int role) const {
 
     case Qt::TextAlignmentRole: {
       switch (index.column()) {
-        case COLUMN_SIZE:
-        case COLUMN_MODIFIED:
-        case COLUMN_EPISODE:
+        case ColumnSize:
+        case ColumnModified:
+        case ColumnEpisode:
           return QVariant(Qt::AlignRight | Qt::AlignVCenter);
       }
       break;
@@ -97,12 +98,12 @@ QVariant LibraryModel::headerData(int section, Qt::Orientation orientation, int 
     case Qt::DisplayRole: {
       // clang-format off
       switch (section) {
-        case COLUMN_NAME: return tr("Name");
-        case COLUMN_SIZE: return tr("Size");
-        case COLUMN_TYPE: return tr("Type");
-        case COLUMN_ANIME: return tr("Anime");
-        case COLUMN_EPISODE: return tr("Episode");
-        case COLUMN_MODIFIED: return tr("Last modified");
+        case ColumnName: return tr("Name");
+        case ColumnSize: return tr("Size");
+        case ColumnType: return tr("Type");
+        case ColumnAnime: return tr("Anime");
+        case ColumnEpisode: return tr("Episode");
+        case ColumnModified: return tr("Last modified");
       }
       // clang-format on
       break;
@@ -110,13 +111,13 @@ QVariant LibraryModel::headerData(int section, Qt::Orientation orientation, int 
 
     case Qt::TextAlignmentRole: {
       switch (section) {
-        case COLUMN_NAME:
-        case COLUMN_TYPE:
-        case COLUMN_ANIME:
+        case ColumnName:
+        case ColumnType:
+        case ColumnAnime:
           return QVariant(Qt::AlignLeft | Qt::AlignVCenter);
-        case COLUMN_SIZE:
-        case COLUMN_MODIFIED:
-        case COLUMN_EPISODE:
+        case ColumnSize:
+        case ColumnModified:
+        case ColumnEpisode:
           return QVariant(Qt::AlignRight | Qt::AlignVCenter);
       }
       break;
@@ -124,8 +125,8 @@ QVariant LibraryModel::headerData(int section, Qt::Orientation orientation, int 
 
     case Qt::InitialSortOrderRole: {
       switch (section) {
-        case COLUMN_SIZE:
-        case COLUMN_MODIFIED:
+        case ColumnSize:
+        case ColumnModified:
           return Qt::DescendingOrder;
         default:
           return Qt::AscendingOrder;
@@ -148,37 +149,37 @@ bool LibraryModel::isVideoFile(const QModelIndex& index) const {
 QString LibraryModel::getTitle(const QString& path) const {
   parse(path);
 
-  if (m_parsed[path].id) {
-    const auto item = anime::db.item(m_parsed[path].id);
+  if (parsed_[path].id) {
+    const auto item = anime::db()->item(parsed_[path].id);
     if (item) return QString::fromStdString(anime::preferredTitle(*item));
   }
 
-  return m_parsed[path].title;
+  return parsed_[path].title;
 }
 
 QString LibraryModel::getEpisode(const QString& path) const {
   parse(path);
-  return m_parsed[path].episode;
+  return parsed_[path].episode;
 }
 
 int LibraryModel::getId(const QString& path) const {
   parse(path);
-  return m_parsed[path].id;
+  return parsed_[path].id;
 }
 
 void LibraryModel::parse(const QString& path) const {
-  if (m_parsed.contains(path)) return;
+  if (parsed_.contains(path)) return;
 
   const auto info = fileInfo(index(path));
   if (!info.isFile()) return;
 
   auto episode = track::recognition::parseFileInfo(info);
-  const auto anime_id = track::recognition::identify(episode);
+  const auto animeId = track::recognition::identify(episode);
 
-  m_parsed[path] = ParsedData{
+  parsed_[path] = ParsedData{
       .title = QString::fromStdString(episode.element(anitomy::ElementKind::Title)),
       .episode = QString::fromStdString(episode.element(anitomy::ElementKind::Episode)),
-      .id = anime_id,
+      .id = animeId,
   };
 }
 

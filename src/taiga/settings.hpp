@@ -18,72 +18,29 @@
 
 #pragma once
 
+#include <QLatin1StringView>
 #include <QNetworkProxy>
-#include <chrono>
-#include <optional>
 #include <string>
-#include <vector>
 
-#include "base/settings.hpp"
-#include "media/anime.hpp"
-#include "track/update_trigger.hpp"
+// Settings that taiga owns, stored in settings.json
+namespace taiga::settings {
 
-namespace taiga {
+inline constexpr QLatin1StringView kProxyHost{"network.proxy.host"};
+inline constexpr QLatin1StringView kProxyPassword{"network.proxy.password"};
+inline constexpr QLatin1StringView kProxyPort{"network.proxy.port"};
+inline constexpr QLatin1StringView kProxyType{"network.proxy.type"};
+inline constexpr QLatin1StringView kProxyUsername{"network.proxy.username"};
 
-class Settings final : public base::Settings {
-public:
-  static constexpr QLatin1StringView kAppStyleSystem{"system"};
-  static constexpr std::chrono::seconds kUpdateDelayMin{10};
-  static constexpr std::chrono::seconds kUpdateDelayMax{3600};
+QNetworkProxy::ProxyType proxyType();
+std::string proxyHost();
+int proxyPort();
+std::string proxyUsername();
+std::string proxyPassword();
 
-  void init() const;
+void setProxyType(QNetworkProxy::ProxyType type);
+void setProxyHost(const std::string& host);
+void setProxyPort(int port);
+void setProxyUsername(const std::string& username);
+void setProxyPassword(const std::string& password);
 
-  Qt::ColorScheme appColorScheme() const;
-  std::string appStyle() const;
-  bool detectionEnabled() const;
-  std::vector<std::string> disabledMediaPlayers() const;
-  std::string service() const;
-  std::vector<std::string> libraryFolders() const;
-  std::chrono::milliseconds mediaDetectionInterval() const;
-  QNetworkProxy::ProxyType proxyType() const;
-  std::string proxyHost() const;
-  int proxyPort() const;
-  std::string proxyUsername() const;
-  std::string proxyPassword() const;
-  bool streamingMediaEnabled() const;
-  bool syncEnabled() const;
-  anime::TitleLanguage titleLanguage() const;
-  std::chrono::seconds updateDelay() const;
-  bool updateLibraryOnly() const;
-  bool updatePauseWhenUnfocused() const;
-  track::UpdateTrigger updateTrigger() const;
-
-  void setAppColorScheme(const Qt::ColorScheme scheme) const;
-  void setAppStyle(const std::string& style) const;
-  void setDetectionEnabled(const bool enabled) const;
-  void setDisabledMediaPlayers(std::vector<std::string> players) const;
-  void setService(const std::string& service) const;
-  void setLibraryFolders(std::vector<std::string> folders) const;
-  void setMediaDetectionInterval(const std::chrono::milliseconds interval) const;
-  void setProxyType(const QNetworkProxy::ProxyType type) const;
-  void setProxyHost(const std::string& host) const;
-  void setProxyPort(const int port) const;
-  void setProxyUsername(const std::string& username) const;
-  void setProxyPassword(const std::string& password) const;
-  void setStreamingMediaEnabled(const bool enabled) const;
-  void setSyncEnabled(const bool enabled) const;
-  void setTitleLanguage(const anime::TitleLanguage language) const;
-  void setUpdateDelay(const std::chrono::seconds delay) const;
-  void setUpdateLibraryOnly(const bool enabled) const;
-  void setUpdatePauseWhenUnfocused(const bool enabled) const;
-  void setUpdateTrigger(const track::UpdateTrigger trigger) const;
-
-private:
-  QString fileName() const override;
-
-  mutable std::optional<anime::TitleLanguage> titleLanguageCache_;
-};
-
-inline Settings settings;
-
-}  // namespace taiga
+}  // namespace taiga::settings

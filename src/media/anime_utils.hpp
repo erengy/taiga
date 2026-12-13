@@ -36,6 +36,7 @@ int estimateLastAiredEpisodeNumber(const Details& item);
 bool isNsfw(const Details& item);
 bool isStale(const Details& item);
 
+// Title in the language chosen in settings, unless the user set a display title.
 std::string preferredTitle(const Details& item);
 
 }  // namespace anime

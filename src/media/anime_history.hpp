@@ -26,7 +26,7 @@ namespace anime {
 
 struct HistoryItem {
   int id = 0;
-  int anime_id = 0;
+  int animeId = 0;
   int episode = 0;
   std::time_t time = 0;
 };
@@ -36,12 +36,13 @@ class History final : public QObject {
   Q_DISABLE_COPY_MOVE(History)
 
 public:
-  History();
-  ~History() = default;
+  explicit History(QObject* parent);
 
+  bool exists() const;
   void init();
 
   void add(const int animeId, const int episode, const std::time_t time);
+  void add(const QList<HistoryItem>& items);  // ignores `id`, which is assigned
   void remove(const int id);
   void clear();
 
@@ -59,11 +60,9 @@ private:
   void bindItemToQuery(const HistoryItem& item, QSqlQuery& q) const;
   HistoryItem itemFromQuery(const QSqlQuery& q) const;
 
-  void migrateFromV1();
-
   QList<HistoryItem> items_;
 };
 
-inline History history;
+History* history();
 
 }  // namespace anime

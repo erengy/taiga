@@ -19,19 +19,49 @@
 #pragma once
 
 #include <QList>
+#include <QNetworkProxy>
+#include <chrono>
+#include <optional>
 #include <string>
+#include <vector>
 
+#include "media/anime.hpp"
 #include "media/anime_settings.hpp"
-
-namespace taiga {
-class Accounts;
-class Settings;
-}  // namespace taiga
 
 namespace compat::v1 {
 
-void readSettings(const std::string& path, const taiga::Settings& settings,
-                  const taiga::Accounts& accounts);
+struct Settings {
+  // Settings
+  std::optional<anime::TitleLanguage> appTitleLanguage;
+  std::optional<std::chrono::seconds> detectionInterval;
+  std::optional<std::vector<std::string>> disabledPlayers;
+  std::optional<bool> discordEnabled;
+  std::optional<std::vector<std::string>> libraryFolders;
+  std::optional<QNetworkProxy::ProxyType> proxyType;
+  std::optional<std::string> proxyHost;
+  std::optional<int> proxyPort;
+  std::optional<std::string> proxyUsername;
+  std::optional<std::string> proxyPassword;
+  std::optional<bool> sharingEnabled;
+  std::optional<bool> streamingDetectionEnabled;
+  std::optional<std::string> syncService;
+  std::optional<std::chrono::seconds> updateDelay;
+  std::optional<bool> updateLibraryOnly;
+  std::optional<bool> updatePauseWhenUnfocused;
+  std::optional<bool> updateOnPlayerClose;
+
+  // Accounts
+  std::optional<std::string> anilistUsername;
+  std::optional<std::string> anilistToken;
+  std::optional<std::string> kitsuEmail;
+  std::optional<std::string> kitsuUsername;
+  std::optional<std::string> kitsuPassword;
+  std::optional<std::string> myanimelistUsername;
+  std::optional<std::string> myanimelistAccessToken;
+  std::optional<std::string> myanimelistRefreshToken;
+};
+
+Settings readSettings(const std::string& path);
 
 QList<anime::Settings> readAnimeSettings(const std::string& path);
 

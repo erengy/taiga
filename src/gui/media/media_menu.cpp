@@ -45,26 +45,37 @@
 #include "media/anime_list.hpp"
 #include "media/anime_list_utils.hpp"
 #include "media/anime_utils.hpp"
+#include "sync/list_updates.hpp"
 #include "sync/service.hpp"
-#include "taiga/settings.hpp"
 #include "track/media.hpp"
 #include "track/play.hpp"
 #include "track/scanner.hpp"
+#include "track/settings.hpp"
 
 namespace gui {
 
-MediaMenu::MediaMenu(QWidget* parent, const QList<Anime>& items, const QMap<int, ListEntry> entries,
-                     QItemSelectionModel* selectionModel, AnimeListContext context)
+namespace {
+
+// Parent dialogs to the window, so that they don't match stylesheet rules meant for the widget.
+QWidget* dialogParent(const QWidget* widget) {
+  return widget ? widget->window() : nullptr;
+}
+
+}  // namespace
+
+MediaMenu::MediaMenu(QWidget* parent, const QList<Anime>& items,
+                     const QMap<int, ListEntry>& entries, QItemSelectionModel* selectionModel,
+                     AnimeListContext context)
     : QMenu(parent),
-      m_items(items),
-      m_entries(entries),
-      m_selectionModel(selectionModel),
-      m_context(context) {
+      items_(items),
+      entries_(entries),
+      selectionModel_(selectionModel),
+      context_(context) {
   setAttribute(Qt::WA_DeleteOnClose);
 }
 
 void MediaMenu::popup() {
-  if (m_items.empty()) return;
+  if (items_.empty()) return;
 
   addMediaItems();
   addSeparator();
@@ -80,11 +91,11 @@ void MediaMenu::popup() {
 }
 
 bool MediaMenu::isBatch() const {
-  return m_items.size() > 1;
+  return items_.size() > 1;
 }
 
 bool MediaMenu::isInList() const {
-  return m_entries.size() == m_items.size();
+  return entries_.size() == items_.size();
 }
 
 bool MediaMenu::canMatchNowPlaying() const {
@@ -93,33 +104,33 @@ bool MediaMenu::canMatchNowPlaying() const {
 }
 
 void MediaMenu::addToList(const anime::list::Status status) const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     if (getEntry(item.id)) continue;
-    anime::list::save(ListEntry{.anime_id = item.id, .status = status});
+    sync::saveEntry(ListEntry{.animeId = item.id, .status = status});
   }
 }
 
 void MediaMenu::clearDateCompleted() const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     const auto* entry = getEntry(item.id);
-    auto updated = entry ? *entry : ListEntry{.anime_id = item.id};
-    updated.date_completed = FuzzyDate{};
-    anime::list::save(updated);
+    auto updated = entry ? *entry : ListEntry{.animeId = item.id};
+    updated.dateCompleted = FuzzyDate{};
+    sync::saveEntry(updated);
   }
 }
 
 void MediaMenu::clearDateStarted() const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     const auto* entry = getEntry(item.id);
-    auto updated = entry ? *entry : ListEntry{.anime_id = item.id};
-    updated.date_started = FuzzyDate{};
-    anime::list::save(updated);
+    auto updated = entry ? *entry : ListEntry{.animeId = item.id};
+    updated.dateStarted = FuzzyDate{};
+    sync::saveEntry(updated);
   }
 }
 
 void MediaMenu::copyLinks() const {
   QList<QString> links;
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     links.push_back(sync::animePageUrl(item.id));
   }
   QGuiApplication::clipboard()->setText(links.join("\n"));
@@ -127,7 +138,7 @@ void MediaMenu::copyLinks() const {
 
 void MediaMenu::copyTitles() const {
   QList<QString> titles;
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     titles.push_back(QString::fromStdString(anime::preferredTitle(item)));
   }
   QGuiApplication::clipboard()->setText(titles.join("\n"));
@@ -137,71 +148,71 @@ void MediaMenu::editEpisode() const {
   QSet<int> watchedEpisodes;
   int maxValue = anime::kMaxEpisodeCount;
 
-  for (const auto& item : m_items) {
-    if (const auto entry = getEntry(item.id)) watchedEpisodes.insert(entry->watched_episodes);
-    if (item.episode_count > 0) maxValue = std::min(maxValue, item.episode_count);
+  for (const auto& item : items_) {
+    if (const auto entry = getEntry(item.id)) watchedEpisodes.insert(entry->watchedEpisodes);
+    if (item.episodeCount > 0) maxValue = std::min(maxValue, item.episodeCount);
   }
 
-  const int initalValue = watchedEpisodes.size() == 1 ? watchedEpisodes.values().front() : 0;
+  const int initalValue = watchedEpisodes.size() == 1 ? *watchedEpisodes.cbegin() : 0;
 
   bool ok = false;
-  const auto value = QInputDialog::getInt(parentWidget(), tr("Edit Episodes Watched"),
+  const auto value = QInputDialog::getInt(dialogParent(parentWidget()), tr("Edit Episodes Watched"),
                                           tr("Enter a number:"), initalValue, 0, maxValue, 1, &ok);
   if (!ok) return;
 
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     const auto* entry = getEntry(item.id);
-    auto updated = entry ? *entry : ListEntry{.anime_id = item.id};
-    updated.watched_episodes = value;
-    anime::list::save(updated);
+    auto updated = entry ? *entry : ListEntry{.animeId = item.id};
+    updated.watchedEpisodes = value;
+    sync::saveEntry(updated);
   }
 }
 
 void MediaMenu::editNotes() const {
   bool ok = false;
-  const auto notes =
-      QInputDialog::getMultiLineText(parentWidget(), tr("Edit Notes"), tr("Enter notes:"), "", &ok);
+  const auto notes = QInputDialog::getMultiLineText(dialogParent(parentWidget()), tr("Edit Notes"),
+                                                    tr("Enter notes:"), "", &ok);
   if (!ok) return;
 
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     const auto* entry = getEntry(item.id);
-    auto updated = entry ? *entry : ListEntry{.anime_id = item.id};
+    auto updated = entry ? *entry : ListEntry{.animeId = item.id};
     updated.notes = notes.toStdString();
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
 void MediaMenu::editScore(const int value) const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     const auto* entry = getEntry(item.id);
-    auto updated = entry ? *entry : ListEntry{.anime_id = item.id};
+    auto updated = entry ? *entry : ListEntry{.animeId = item.id};
     updated.score = value;
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
 void MediaMenu::editStatus(const anime::list::Status status) const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     const auto* entry = getEntry(item.id);
-    auto updated = entry ? *entry : ListEntry{.anime_id = item.id};
+    auto updated = entry ? *entry : ListEntry{.animeId = item.id};
     updated.status = status;
-    anime::list::save(updated);
+    sync::saveEntry(updated);
   }
 }
 
 void MediaMenu::matchNowPlaying() const {
-  if (m_items.empty()) return;
+  if (items_.empty()) return;
 
-  const auto& item = m_items.front();
+  const auto& item = items_.front();
 
   if (const auto episode = track::media::detection()->getCurrentEpisode()) {
     const auto title = episode->element(anitomy::ElementKind::Title);
     if (!title.empty()) {
-      const auto* settings = anime::db.settings(item.id);
+      const auto* settings = anime::db()->settings(item.id);
       auto updated = settings ? *settings : anime::Settings{.id = item.id};
       if (!std::ranges::contains(updated.synonyms, title)) {
         updated.synonyms.push_back(title);
-        anime::db.updateSettings(updated);
+        anime::db()->updateSettings(updated);
       }
     }
   }
@@ -210,11 +221,9 @@ void MediaMenu::matchNowPlaying() const {
 }
 
 void MediaMenu::openFolder() const {
-  const auto& item = m_items.front();
+  const auto& item = items_.front();
 
-  const auto libraryFolders = taiga::settings.libraryFolders();
-
-  for (const auto& path : libraryFolders) {
+  for (const auto& path : track::settings::libraryFolders()) {
     const auto folder = track::findFolder(QString::fromStdString(path), item.id);
     if (folder) {
       qDebug() << "Found folder:" << *folder;
@@ -228,7 +237,7 @@ void MediaMenu::openFolder() const {
 }
 
 void MediaMenu::playEpisode(int number) const {
-  const auto& item = m_items.front();
+  const auto& item = items_.front();
 
   if (track::playEpisode(item.id, number)) {
     mainWindow()->statusBarController()->clearMessage(StatusBarController::Source::Playback);
@@ -243,7 +252,7 @@ void MediaMenu::playEpisode(int number) const {
 }
 
 void MediaMenu::playRandomEpisode() const {
-  const auto& item = m_items.front();
+  const auto& item = items_.front();
   const auto number = track::randomEpisodeNumber(item.id);
 
   if (!number) {
@@ -264,33 +273,34 @@ void MediaMenu::playRandomEpisode() const {
 }
 
 void MediaMenu::refresh() const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     sync::fetchAnime(item.id);
   }
 }
 
 void MediaMenu::removeFromList() const {
   QList<QString> titles;
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     titles.push_back(u"<li>%1</li>"_s.arg(anime::preferredTitle(item)));
   }
 
-  if (confirm(parentWidget(), tr("Do you want to remove selected items from your list?"),
+  if (confirm(dialogParent(parentWidget()),
+              tr("Do you want to remove selected items from your list?"),
               u"<ul>%1</ul>"_s.arg(titles.join("")), tr("Remove"))) {
-    for (const auto& item : m_items) {
-      anime::list::remove(item.id);
+    for (const auto& item : items_) {
+      sync::removeEntry(item.id);
     }
   }
 }
 
 void MediaMenu::search() const {
-  const auto& item = m_items.front();
+  const auto& item = items_.front();
   mainWindow()->navigateTo(MainWindowPage::Search);
   mainWindow()->searchBox()->setText(QString::fromStdString(anime::preferredTitle(item)));
 }
 
 void MediaMenu::searchAniDB() const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     QUrl url{"https://anidb.net/anime/"};
     url.setQuery({{"adb.search", QString::fromStdString(anime::preferredTitle(item))}});
     QDesktopServices::openUrl(url);
@@ -298,9 +308,9 @@ void MediaMenu::searchAniDB() const {
 }
 
 void MediaMenu::searchAniList() const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     if (sync::currentServiceId() == sync::ServiceId::AniList) {
-      QUrl url{sync::animePageUrl(item.id)};
+      const QUrl url{sync::animePageUrl(item.id)};
       QDesktopServices::openUrl(url);
     } else {
       QUrl url{"https://anilist.co/search/anime"};
@@ -313,7 +323,7 @@ void MediaMenu::searchAniList() const {
 }
 
 void MediaMenu::searchANN() const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     QUrl url{"https://www.animenewsnetwork.com/search"};
     url.setQuery({{"q", QString::fromStdString(anime::preferredTitle(item))}});
     QDesktopServices::openUrl(url);
@@ -321,9 +331,9 @@ void MediaMenu::searchANN() const {
 }
 
 void MediaMenu::searchKitsu() const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     if (sync::currentServiceId() == sync::ServiceId::Kitsu) {
-      QUrl url{sync::animePageUrl(item.id)};
+      const QUrl url{sync::animePageUrl(item.id)};
       QDesktopServices::openUrl(url);
     } else {
       QUrl url{"https://kitsu.app/anime"};
@@ -334,9 +344,9 @@ void MediaMenu::searchKitsu() const {
 }
 
 void MediaMenu::searchMyAnimeList() const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     if (sync::currentServiceId() == sync::ServiceId::MyAnimeList) {
-      QUrl url{sync::animePageUrl(item.id)};
+      const QUrl url{sync::animePageUrl(item.id)};
       QDesktopServices::openUrl(url);
     } else {
       QUrl url{"https://myanimelist.net/anime.php"};
@@ -347,7 +357,7 @@ void MediaMenu::searchMyAnimeList() const {
 }
 
 void MediaMenu::searchReddit() const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     QUrl url{"https://www.reddit.com/search"};
     const auto title = QString::fromStdString(anime::preferredTitle(item));
     url.setQuery({
@@ -359,7 +369,7 @@ void MediaMenu::searchReddit() const {
 }
 
 void MediaMenu::searchWikipedia() const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     QUrl url{"https://en.wikipedia.org/wiki/Special:Search"};
     url.setQuery({{"search", QString::fromStdString(anime::preferredTitle(item))}});
     QDesktopServices::openUrl(url);
@@ -367,9 +377,9 @@ void MediaMenu::searchWikipedia() const {
 }
 
 void MediaMenu::searchYouTube() const {
-  for (const auto& item : m_items) {
-    if (!item.trailer_id.empty()) {
-      QUrl url{u"https://youtu.be/%1"_s.arg(item.trailer_id)};
+  for (const auto& item : items_) {
+    if (!item.trailerId.empty()) {
+      const QUrl url{u"https://youtu.be/%1"_s.arg(item.trailerId)};
       QDesktopServices::openUrl(url);
     } else {
       QUrl url{"https://www.youtube.com/results"};
@@ -380,92 +390,92 @@ void MediaMenu::searchYouTube() const {
 }
 
 void MediaMenu::setDateCompletedToAiringEnd() const {
-  for (const auto& item : m_items) {
-    if (!item.date_finished) continue;
+  for (const auto& item : items_) {
+    if (!item.dateFinished) continue;
     const auto* entry = getEntry(item.id);
-    if (entry && entry->date_completed) continue;
-    auto updated = entry ? *entry : ListEntry{.anime_id = item.id};
-    updated.date_completed = item.date_finished;
-    anime::list::save(updated);
+    if (entry && entry->dateCompleted) continue;
+    auto updated = entry ? *entry : ListEntry{.animeId = item.id};
+    updated.dateCompleted = item.dateFinished;
+    sync::saveEntry(updated);
   }
 }
 
 void MediaMenu::setDateCompletedToLastUpdated() const {
-  for (const auto& item : m_items) {
+  for (const auto& item : items_) {
     const auto* entry = getEntry(item.id);
-    if (!entry || entry->date_completed || !entry->last_updated) continue;
+    if (!entry || entry->dateCompleted || !entry->lastUpdated) continue;
     const auto date = std::chrono::floor<std::chrono::days>(
-        std::chrono::system_clock::from_time_t(entry->last_updated));
+        std::chrono::system_clock::from_time_t(entry->lastUpdated));
     auto updated = *entry;
-    updated.date_completed = FuzzyDate{date};
-    anime::list::save(updated);
+    updated.dateCompleted = FuzzyDate{date};
+    sync::saveEntry(updated);
   }
 }
 
 void MediaMenu::setDateStartedToAiringStart() const {
-  for (const auto& item : m_items) {
-    if (!item.date_started) continue;
+  for (const auto& item : items_) {
+    if (!item.dateStarted) continue;
     const auto* entry = getEntry(item.id);
-    if (entry && entry->date_started) continue;
-    auto updated = entry ? *entry : ListEntry{.anime_id = item.id};
-    updated.date_started = item.date_started;
-    anime::list::save(updated);
+    if (entry && entry->dateStarted) continue;
+    auto updated = entry ? *entry : ListEntry{.animeId = item.id};
+    updated.dateStarted = item.dateStarted;
+    sync::saveEntry(updated);
   }
 }
 
 void MediaMenu::startNewRewatch() const {
-  const auto& item = m_items.front();
+  const auto& item = items_.front();
 
   const auto* entry = getEntry(item.id);
-  auto updated = entry ? *entry : ListEntry{.anime_id = item.id};
+  auto updated = entry ? *entry : ListEntry{.animeId = item.id};
   updated.status = anime::list::Status::Watching;
   updated.rewatching = true;
-  updated.watched_episodes = 0;
-  anime::list::save(updated);
+  updated.watchedEpisodes = 0;
+  sync::saveEntry(updated);
 
   playEpisode(1);
 }
 
 void MediaMenu::torrents() const {
-  const auto& item = m_items.front();
+  const auto& item = items_.front();
   mainWindow()->navigateTo(MainWindowPage::Torrents);
   mainWindow()->searchBox()->setText(QString::fromStdString(anime::preferredTitle(item)));
 }
 
 void MediaMenu::viewDetails() const {
-  if (m_items.empty()) return;
+  if (items_.empty()) return;
 
-  const auto& anime = m_items.front();
+  const auto& anime = items_.front();
   MediaDialog::show(parentWidget(), MediaDialogPage::Details, anime);
 }
 
 void MediaMenu::edit() const {
-  if (m_items.empty()) return;
+  if (items_.empty()) return;
 
-  const auto& anime = m_items.front();
+  const auto& anime = items_.front();
   MediaDialog::show(parentWidget(), MediaDialogPage::List, anime);
 }
 
 void MediaMenu::addMediaItems() {
   if (!isBatch()) {
     // View details
-    addAction(theme.getIcon("info"), tr("Details"), tr("Enter"), this, &MediaMenu::viewDetails);
+    addAction(theme()->getIcon("info"), tr("Details"), tr("Enter"), this, &MediaMenu::viewDetails);
 
-    if (m_context != AnimeListContext::Search) {
+    if (context_ != AnimeListContext::Search) {
       // Search
-      addAction(theme.getIcon("search"), tr("Search"), this, &MediaMenu::search);
+      addAction(theme()->getIcon("search"), tr("Search"), this, &MediaMenu::search);
     }
   }
 
-  if (m_context == AnimeListContext::Search) {
+  if (context_ == AnimeListContext::Search) {
     // Refresh
-    addAction(theme.getIcon("sync"), tr("Refresh"), this, &MediaMenu::refresh);
+    addAction(theme()->getIcon("sync"), tr("Refresh"), this, &MediaMenu::refresh);
   }
 
   // External
   addMenu([this]() {
     auto menu = new QMenu(tr("External"), this);
-    menu->setIcon(theme.getIcon("open_in_new"));
+    menu->setIcon(theme()->getIcon("open_in_new"));
 
     using slot_t = void (MediaMenu::*)() const;
     const QList<QPair<QString, slot_t>> items = {
@@ -478,7 +488,7 @@ void MediaMenu::addMediaItems() {
         {"Wikipedia", &MediaMenu::searchWikipedia},
         {"YouTube", &MediaMenu::searchYouTube},
     };
-    for (const auto [text, slot] : items) {
+    for (const auto& [text, slot] : items) {
       menu->addAction(text, this, slot);
     }
 
@@ -491,7 +501,7 @@ void MediaMenu::addListItems() {
     // Add to list
     addMenu([this]() {
       auto menu = new QMenu(tr("Add to list"), this);
-      menu->setIcon(theme.getIcon("list_alt"));
+      menu->setIcon(theme()->getIcon("list_alt"));
       for (const auto& status : anime::list::kStatuses) {
         menu->addAction(formatListStatus(status), this, [this, status]() { addToList(status); });
       }
@@ -503,12 +513,12 @@ void MediaMenu::addListItems() {
 
   // Edit
   if (!isBatch()) {
-    addAction(theme.getIcon("edit"), tr("Edit..."), this, &MediaMenu::edit);
+    addAction(theme()->getIcon("edit"), tr("Edit..."), this, &MediaMenu::edit);
 
   } else {
     addMenu([this]() {
       auto menu = new QMenu(tr("Edit"), this);
-      menu->setIcon(theme.getIcon("edit"));
+      menu->setIcon(theme()->getIcon("edit"));
 
       menu->addMenu([this]() {
         auto menu = new QMenu(tr("Date started"), this);
@@ -534,7 +544,7 @@ void MediaMenu::addListItems() {
         auto menu = new QMenu(tr("Score"), this);
 
         QSet<int> scores;
-        for (const auto& item : m_items) {
+        for (const auto& item : items_) {
           if (const auto* entry = getEntry(item.id)) scores.insert(entry->score);
         }
         const bool hasCommonScore = scores.size() == 1;
@@ -553,7 +563,7 @@ void MediaMenu::addListItems() {
         auto menu = new QMenu(tr("Status"), this);
 
         QSet<int> statuses;
-        for (const auto& item : m_items) {
+        for (const auto& item : items_) {
           if (const auto* entry = getEntry(item.id)) {
             statuses.insert(static_cast<int>(entry->status));
           }
@@ -575,57 +585,57 @@ void MediaMenu::addListItems() {
   }
 
   // Remove from list
-  addAction(theme.getIcon("delete"), tr("Remove..."), QKeySequence::Delete, this,
+  addAction(theme()->getIcon("delete"), tr("Remove..."), QKeySequence::Delete, this,
             &MediaMenu::removeFromList);
 }
 
 void MediaMenu::addLibraryItems() {
   // Open folder
-  addAction(theme.getIcon("folder"), tr("Open folder"), this, &MediaMenu::openFolder);
+  addAction(theme()->getIcon("folder"), tr("Open folder"), this, &MediaMenu::openFolder);
 
   if (isBatch()) return;
 
-  const auto& item = m_items.front();
+  const auto& item = items_.front();
   const auto entry = getEntry(item.id);
 
   // Play
   addMenu([this, &item, entry]() {
-    const int total_episodes = std::max(item.episode_count, 0);
-    const int watched_episodes = entry ? entry->watched_episodes : 0;
-    const int max_episodes = total_episodes ? total_episodes : std::numeric_limits<int>::max();
-    const int last_episode = std::min(watched_episodes, max_episodes);
-    const int next_episode = last_episode + 1;
+    const int totalEpisodes = std::max(item.episodeCount, 0);
+    const int watchedEpisodes = entry ? entry->watchedEpisodes : 0;
+    const int maxEpisodes = totalEpisodes ? totalEpisodes : std::numeric_limits<int>::max();
+    const int lastEpisode = std::min(watchedEpisodes, maxEpisodes);
+    const int nextEpisode = lastEpisode + 1;
 
     auto menu = new QMenu(tr("Play"), this);
-    menu->setIcon(theme.getIcon("play_arrow"));
+    menu->setIcon(theme()->getIcon("play_arrow"));
 
     // Play next episode
-    if (next_episode <= max_episodes) {
-      menu->addAction(theme.getIcon("skip_next"), tr("Next episode (#%1)").arg(next_episode), this,
-                      [this, next_episode]() { playEpisode(next_episode); });
+    if (nextEpisode <= maxEpisodes) {
+      menu->addAction(theme()->getIcon("skip_next"), tr("Next episode (#%1)").arg(nextEpisode),
+                      this, [this, nextEpisode]() { playEpisode(nextEpisode); });
     }
 
     // Play last episode
-    if (last_episode > 0) {
-      menu->addAction(tr("Last episode (#%1)").arg(last_episode), this,
-                      [this, last_episode]() { playEpisode(last_episode); });
+    if (lastEpisode > 0) {
+      menu->addAction(tr("Last episode (#%1)").arg(lastEpisode), this,
+                      [this, lastEpisode]() { playEpisode(lastEpisode); });
     }
 
     // Play random episode
-    if (item.episode_count != 1) {
-      menu->addAction(theme.getIcon("shuffle"), tr("Random episode"), this,
+    if (item.episodeCount != 1) {
+      menu->addAction(theme()->getIcon("shuffle"), tr("Random episode"), this,
                       &MediaMenu::playRandomEpisode);
     }
 
     // Play episode
-    if (total_episodes > 1) {
+    if (totalEpisodes > 1) {
       menu->addSeparator();
-      menu->addMenu([this, total_episodes, last_episode]() {
+      menu->addMenu([this, totalEpisodes, lastEpisode]() {
         auto menu = new QMenu(tr("Episode"), this);
-        for (int i = 1; i <= total_episodes; ++i) {
+        for (int i = 1; i <= totalEpisodes; ++i) {
           auto action = new QAction(u"#%1"_s.arg(i), this);
           action->setCheckable(true);
-          action->setChecked(i <= last_episode);
+          action->setChecked(i <= lastEpisode);
           menu->addAction(action);
           connect(action, &QAction::triggered, this, [this, i]() { playEpisode(i); });
         }
@@ -634,8 +644,8 @@ void MediaMenu::addLibraryItems() {
     }
 
     // Start new rewatch
-    if (entry && !entry->rewatching && total_episodes > 0 &&
-        entry->watched_episodes == total_episodes && item.status == anime::Status::FinishedAiring) {
+    if (entry && !entry->rewatching && totalEpisodes > 0 &&
+        entry->watchedEpisodes == totalEpisodes && item.status == anime::Status::FinishedAiring) {
       menu->addSeparator();
       menu->addAction(tr("Start new rewatch"), this, &MediaMenu::startNewRewatch);
     }
@@ -648,26 +658,26 @@ void MediaMenu::addTorrentsItems() {
   if (isBatch()) return;
 
   // Torrents
-  addAction(theme.getIcon("rss_feed"), tr("Torrents"), this, &MediaMenu::torrents)
+  addAction(theme()->getIcon("rss_feed"), tr("Torrents"), this, &MediaMenu::torrents)
       ->setDisabled(true);  // placeholder
 }
 
 void MediaMenu::addMetaItems() {
   addMenu([this]() {
     auto menu = new QMenu(tr("Copy"), this);
-    menu->setIcon(theme.getIcon("content_copy"));
+    menu->setIcon(theme()->getIcon("content_copy"));
     menu->addAction(isBatch() ? tr("Titles") : tr("Title"), this, &MediaMenu::copyTitles);
     menu->addAction(isBatch() ? tr("Links") : tr("Link"), this, &MediaMenu::copyLinks);
     return menu;
   }());
 
-  if (isBatch() && m_selectionModel) {
+  if (isBatch() && selectionModel_) {
     addAction(tr("Invert selection"), this, [this]() {
-      const auto* model = m_selectionModel->model();
+      const auto* model = selectionModel_->model();
       if (model->rowCount() == 0) return;
       const QItemSelection all(model->index(0, 0),
                                model->index(model->rowCount() - 1, model->columnCount() - 1));
-      m_selectionModel->select(all, QItemSelectionModel::Toggle | QItemSelectionModel::Rows);
+      selectionModel_->select(all, QItemSelectionModel::Toggle | QItemSelectionModel::Rows);
     });
   }
 
@@ -677,8 +687,8 @@ void MediaMenu::addMetaItems() {
 }
 
 const ListEntry* MediaMenu::getEntry(int id) const {
-  const auto it = m_entries.find(id);
-  return it != m_entries.end() ? &*it : nullptr;
+  const auto it = entries_.find(id);
+  return it != entries_.end() ? &*it : nullptr;
 }
 
 }  // namespace gui
