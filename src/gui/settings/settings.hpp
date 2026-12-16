@@ -23,11 +23,16 @@
 #include <string>
 
 // Settings that gui owns, stored in settings.json
+namespace anime::list {
+enum class Status;
+}
+
 namespace gui::settings {
 
 inline constexpr QLatin1StringView kCloseToTray{"app.closeToTray"};
 inline constexpr QLatin1StringView kColorScheme{"app.colorScheme"};
 inline constexpr QLatin1StringView kHideNsfw{"app.hideNsfw"};
+inline constexpr QLatin1StringView kStartupListStatus{"app.startupListStatus"};
 inline constexpr QLatin1StringView kStartInTray{"app.startInTray"};
 inline constexpr QLatin1StringView kStyle{"app.style"};
 
@@ -36,12 +41,14 @@ inline constexpr QLatin1StringView kStyleSystem{"system"};
 bool closeToTray();
 Qt::ColorScheme colorScheme();
 bool hideNsfw();
+anime::list::Status startupListStatus();
 bool startInTray();
 std::string style();
 
 void setCloseToTray(bool enabled);
 void setColorScheme(Qt::ColorScheme scheme);
 void setHideNsfw(bool enabled);
+void setStartupListStatus(anime::list::Status status);
 void setStartInTray(bool enabled);
 void setStyle(const std::string& style);
 

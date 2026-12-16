@@ -21,6 +21,7 @@
 #include <QString>
 
 #include "base/string.hpp"
+#include "media/anime_list.hpp"
 #include "taiga/settings_store.hpp"
 
 namespace gui::settings {
@@ -42,6 +43,17 @@ bool hideNsfw() {
 
 bool startInTray() {
   return taiga::settingsStore()->value(kStartInTray, false).toBool();
+}
+
+anime::list::Status startupListStatus() {
+  return static_cast<anime::list::Status>(
+      taiga::settingsStore()->value(kStartupListStatus,
+                                    static_cast<int>(anime::list::Status::Watching))
+          .toInt());
+}
+
+void setStartupListStatus(const anime::list::Status status) {
+  taiga::settingsStore()->setValue(kStartupListStatus, static_cast<int>(status));
 }
 
 std::string style() {
