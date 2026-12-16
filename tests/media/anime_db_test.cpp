@@ -19,6 +19,8 @@
 #include "media/anime_db.hpp"
 
 #include <QFile>
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QTest>
 #include <format>
 
@@ -109,6 +111,52 @@ private slots:
     anime::Database db{nullptr};
     db.init();
 
+    QVERIFY(db.entry(3));
+    QVERIFY(db.entry(4));
+  }
+
+  void legacyEntriesTableIsMigrated() {
+    {
+      auto legacyDb = QSqlDatabase::addDatabase("QSQLITE", "legacy_anime_db_test_connection");
+      legacyDb.setDatabaseName(databaseFile());
+      QVERIFY(legacyDb.open());
+
+      QSqlQuery q{legacyDb};
+      QVERIFY(
+          q.exec("CREATE TABLE anime_list("
+                 "  id INTEGER PRIMARY KEY,"
+                 "  media_id INTEGER NOT NULL,"
+                 "  progress INTEGER,"
+                 "  date_start TEXT,"
+                 "  date_end TEXT,"
+                 "  score INTEGER,"
+                 "  status INTEGER,"
+                 "  private INTEGER,"
+                 "  rewatched_times INTEGER,"
+                 "  rewatching INTEGER,"
+                 "  rewatching_ep INTEGER,"
+                 "  notes TEXT,"
+                 "  last_updated TEXT,"
+                 "  pending_delete INTEGER NOT NULL DEFAULT 0"
+                 ")"));
+      QVERIFY(q.exec("INSERT INTO anime_list(id, media_id, progress, status) VALUES(0, 1, 5, 1)"));
+
+      legacyDb.close();
+    }
+    QSqlDatabase::removeDatabase("legacy_anime_db_test_connection");
+
+    {
+      anime::Database db{nullptr};
+      db.init();
+      QVERIFY(db.entry(1));
+      QCOMPARE(db.entry(1)->watchedEpisodes, 5);
+      db.updateEntries({makeEntry(3), makeEntry(4)});
+    }
+
+    anime::Database db{nullptr};
+    db.init();
+
+    QVERIFY(db.entry(1));
     QVERIFY(db.entry(3));
     QVERIFY(db.entry(4));
   }
