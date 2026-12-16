@@ -71,9 +71,12 @@ void UpdateSession::init() {
           &UpdateSession::onEpisodeChanged);
 
   taiga::settingsStore()->observe(
-      this, {settings::kUpdateDelay, settings::kUpdateTrigger, settings::kUpdatePauseWhenUnfocused},
+      this,
+      {settings::kUpdateDelay, settings::kUpdateTrigger, settings::kUpdatePauseWhenUnfocused,
+       settings::kUpdateLibraryOnly, settings::kLibraryFolders},
       [this] {
         if (!settings::updatePauseWhenUnfocused()) paused_ = false;
+        outsideLibrary_ = isOutsideLibrary();
         evaluate();
       });
 }
