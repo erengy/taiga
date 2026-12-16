@@ -99,6 +99,7 @@ void ListItemDelegateCards::paint(QPainter* painter, const QStyleOptionViewItem&
         sourceRect.adjust(0, half * scale, 0, -half * scale);
       }
 
+      painter->setRenderHint(QPainter::SmoothPixmapTransform);
       painter->drawPixmap(posterRect, pixmap, sourceRect);
     } else if (!item->imageUrl.empty()) {
       loadingIndices_.insert(index);
