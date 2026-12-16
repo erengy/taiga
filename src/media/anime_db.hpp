@@ -67,6 +67,7 @@ private:
   QString sql(const QString& name) const;
 
   void createTables();
+  void migrateTables();
   QString currentVersion();
 
   void readItems();

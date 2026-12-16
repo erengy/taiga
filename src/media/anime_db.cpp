@@ -78,6 +78,7 @@ void Database::init() {
     return;
   }
 
+  migrateTables();
   readItems();
   readEntries();
   readSettings();
@@ -282,6 +283,55 @@ void Database::createTables() {
   }
 
   db.commit();
+  db.close();
+}
+
+void Database::migrateTables() {
+  auto db = connection();
+  if (!db.open()) return;
+
+  bool legacyEntries = false;
+  {
+    QSqlQuery q{db};
+    if (!q.exec("PRAGMA table_info(anime_list)")) {
+      db.close();
+      return;
+    }
+
+    while (q.next()) {
+      if (q.value("name").toString() == "id" && q.value("pk").toInt() > 0) {
+        legacyEntries = true;
+        break;
+      }
+    }
+  }
+
+  if (!legacyEntries) {
+    db.close();
+    return;
+  }
+
+  QSqlQuery q{db};
+  db.transaction();
+
+  const bool migrated =
+      q.exec("ALTER TABLE anime_list RENAME TO anime_list_old") && q.exec(sql("createAnimeList")) &&
+      q.exec(
+          "INSERT OR REPLACE INTO anime_list("
+          "  id, media_id, progress, date_start, date_end, score, status, private,"
+          "  rewatched_times, rewatching, rewatching_ep, notes, last_updated, pending_delete"
+          ") SELECT"
+          "  id, media_id, progress, date_start, date_end, score, status, private,"
+          "  rewatched_times, rewatching, rewatching_ep, notes, last_updated, pending_delete"
+          " FROM anime_list_old") &&
+      q.exec("DROP TABLE anime_list_old");
+
+  if (migrated) {
+    db.commit();
+  } else {
+    db.rollback();
+  }
+
   db.close();
 }
 
