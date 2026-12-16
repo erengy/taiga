@@ -24,7 +24,9 @@
 
 #include "base/string.hpp"
 #include "gui/settings/settings.hpp"
+#include "gui/utils/format.hpp"
 #include "media/anime.hpp"
+#include "media/anime_list.hpp"
 #include "media/settings.hpp"
 #include "ui_settings_dialog.h"
 
@@ -77,6 +79,15 @@ void SettingsPageApplication::load() {
   {
     ui_->closeToTrayCheckBox->setChecked(gui::settings::closeToTray());
     ui_->startInTrayCheckBox->setChecked(gui::settings::startInTray());
+
+    using anime::list::Status;
+    auto combo = ui_->startupListStatusComboBox;
+    for (const auto status : anime::list::kStatuses) {
+      combo->addItem(gui::formatListStatus(status), static_cast<int>(status));
+    }
+    combo->setCurrentIndex(
+        std::max(0, combo->findData(static_cast<int>(gui::settings::startupListStatus()))));
+
     if (!QSystemTrayIcon::isSystemTrayAvailable()) {
       ui_->behaviorGroupBox->setDisabled(true);
       ui_->behaviorGroupBox->setToolTip(tr("The system tray is not available."));
@@ -95,6 +106,8 @@ void SettingsPageApplication::apply() const {
 
   gui::settings::setCloseToTray(ui_->closeToTrayCheckBox->isChecked());
   gui::settings::setStartInTray(ui_->startInTrayCheckBox->isChecked());
+  gui::settings::setStartupListStatus(
+      static_cast<anime::list::Status>(ui_->startupListStatusComboBox->currentData().toInt()));
 }
 
 }  // namespace gui

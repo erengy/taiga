@@ -194,11 +194,13 @@ void MainWindow::initNavigation() {
   // Connects to navigationWidget_'s signals on construction, so it must come after.
   navigationController_ = new NavigationController(this);
 
-  const bool hasWatching = std::ranges::any_of(anime::db()->entries(), [](const auto& entry) {
-    return entry.status == anime::list::Status::Watching;
-  });
-  if (hasWatching) {
-    navigateToListStatus(anime::list::Status::Watching);
+  const auto startupListStatus = gui::settings::startupListStatus();
+  if (startupListStatus != anime::list::Status::NotInList &&
+      std::ranges::any_of(anime::db()->entries(),
+                          [startupListStatus](const auto& entry) {
+                            return entry.status == startupListStatus;
+                          })) {
+    navigateToListStatus(startupListStatus);
   } else {
     navigateTo(MainWindowPage::List);
   }

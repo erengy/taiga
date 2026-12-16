@@ -441,10 +441,20 @@
                      <string>Start in the system tray</string>
                     </property>
                    </widget>
-                  </item>
-                 </layout>
-                </widget>
-               </item>
+                   </item>
+                   <item>
+                    <widget class="QLabel" name="startupListStatusLabel">
+                     <property name="text">
+                      <string>Startup page:</string>
+                     </property>
+                    </widget>
+                   </item>
+                   <item>
+                    <widget class="QComboBox" name="startupListStatusComboBox"/>
+                   </item>
+                  </layout>
+                 </widget>
+                </item>
                <item>
                 <spacer name="applicationVerticalSpacer">
                  <property name="orientation">
