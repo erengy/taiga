@@ -48,15 +48,15 @@ constexpr std::array<Status, 5> kStatuses{
 constexpr int kUnknownId = 0;
 constexpr int kScoreMax = 100;
 
-enum class Field {
-  Episode = 1 << 0,
-  Score = 1 << 1,
-  Status = 1 << 2,
-  Rewatching = 1 << 3,
-  RewatchedTimes = 1 << 4,
-  DateStarted = 1 << 5,
-  DateCompleted = 1 << 6,
-  Notes = 1 << 7,
+enum class Field : unsigned {
+  Episode = 1u << 0u,
+  Score = 1u << 1u,
+  Status = 1u << 2u,
+  Rewatching = 1u << 3u,
+  RewatchedTimes = 1u << 4u,
+  DateStarted = 1u << 5u,
+  DateCompleted = 1u << 6u,
+  Notes = 1u << 7u,
 };
 Q_DECLARE_FLAGS(Fields, Field)
 
